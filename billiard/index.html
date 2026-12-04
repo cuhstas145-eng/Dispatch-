@@ -103,9 +103,9 @@ reset();
 const cueGroup=new THREE.Group();scene.add(cueGroup);
 const cueMat=new THREE.MeshStandardMaterial({color:0xc18a4d,roughness:.35});
 const cueTipMat=new THREE.MeshStandardMaterial({color:0x2d6e9c,roughness:.5});
-let cue=new THREE.Mesh(new THREE.CylinderGeometry(.035,.065,3.7,16),cueMat);cue.rotation.x=Math.PI/2;cueGroup.add(cue);
-let tip=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.12,16),cueTipMat);tip.rotation.x=Math.PI/2;tip.position.z=-1.9;cueGroup.add(tip);
-function aimCue(){let b=balls.find(b=>b.cue&&b.alive);if(!b)return;let a=THREE.MathUtils.degToRad(+angle.value);cueGroup.position.set(b.x,R+.17,b.z);cueGroup.rotation.y=a;cue.position.z=-1.95}
+let cue=new THREE.Mesh(new THREE.CylinderGeometry(.035,.065,3.7,16),cueMat);cue.rotation.x=Math.PI/2;cue.position.z=1.9;cueGroup.add(cue);
+let tip=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.12,16),cueTipMat);tip.rotation.x=Math.PI/2;tip.position.z=.08;cueGroup.add(tip);
+function aimCue(){let b=balls.find(b=>b.cue&&b.alive);if(!b){cueGroup.visible=false;return}let a=THREE.MathUtils.degToRad(+angle.value);cueGroup.position.set(b.x,R+.17,b.z);cueGroup.rotation.y=a;}
 const power=document.querySelector('#power'),angle=document.querySelector('#angle'),spin=document.querySelector('#spin');
 power.oninput=()=>{powerVal.textContent=power.value+'%'};angle.oninput=()=>{angleVal.textContent=angle.value+'°';aimCue()};spin.oninput=()=>spinVal.textContent=spin.value;
 function strike(){let b=balls.find(b=>b.cue&&b.alive);if(!b||balls.some(b=>Math.hypot(b.vx,b.vz)>.03))return;let a=THREE.MathUtils.degToRad(+angle.value),p=+power.value/100;b.vx=Math.sin(a)*p*.22;b.vz=-Math.cos(a)*p*.22;b.spin=+spin.value/100;cueGroup.visible=false;document.querySelector('#status').textContent='Удар выполнен!'}
@@ -131,7 +131,7 @@ if(inPocket(b.x,b.z)){b.alive=false;table.remove(b.mesh);continue}
 b.mesh.position.set(b.x,R+.12,b.z);b.mesh.rotation.x+=b.vz*dt*2.5;b.mesh.rotation.z-=b.vx*dt*2.5;
 if(Math.hypot(b.vx,b.vz)>.002)moving=true}
 for(let i=0;i<balls.length;i++){let a=balls[i];if(!a.alive)continue;for(let j=i+1;j<balls.length;j++){let b=balls[j];if(!b.alive)continue;let dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),min=R*2;if(d>0&&d<min){let nx=dx/d,nz=dz/d,over=min-d;a.x-=nx*over/2;a.z-=nz*over/2;b.x+=nx*over/2;b.z+=nz*over/2;let rel=(b.vx-a.vx)*nx+(b.vz-a.vz)*nz;if(rel<0){let imp=-(1+.96)*rel/2;a.vx-=imp*nx;a.vz-=imp*nz;b.vx+=imp*nx;b.vz+=imp*nz}}}}
-aimCue();motion.textContent=moving?'Движение':'Покой';updateUI();renderer.render(scene,camera)}
+if(moving){cueGroup.visible=false}else{aimCue();cueGroup.visible=balls.some(b=>b.cue&&b.alive)}motion.textContent=moving?'Движение':'Покой';updateUI();renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
