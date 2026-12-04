@@ -1,0 +1,35 @@
+name: Build native OpenGL billiards
+
+on:
+  push:
+    paths:
+      - "billiard-opengl-cpp/**"
+      - ".github/workflows/build-billiards.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S billiard-opengl-cpp -B billiard-opengl-cpp/build -A x64
+      - name: Build
+        run: cmake --build billiard-opengl-cpp/build --config Release
+      - name: Package executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item billiard-opengl-cpp/build/Release/billiards.exe dist/
+          Compress-Archive -Path dist/billiards.exe -DestinationPath billiards-windows-x64.zip
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: billiards-windows-x64
+          path: billiards-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
