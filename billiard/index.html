@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D Бильярд — OpenGL/WebGL</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#101820;color:#edf3f5;font:15px/1.45 system-ui,Segoe UI,Arial;overflow:hidden}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{position:fixed;z-index:2;background:#12232ddd;border:1px solid #42606a;border-radius:14px;padding:14px;backdrop-filter:blur(10px);box-shadow:0 8px 30px #0006}
+#left{left:16px;top:16px;width:270px}#right{right:16px;top:16px;width:245px}
+h1{font-size:18px;margin:0 0 8px}h2{font-size:14px;margin:0 0 10px;color:#a8d9d0}
+p{margin:6px 0;color:#c4d1d5;font-size:13px}.row{display:flex;justify-content:space-between;gap:10px;margin:8px 0;font-size:13px}
+label{display:block;font-size:13px;color:#c4d1d5;margin:10px 0 4px}
+input[type=range]{width:100%;accent-color:#49c3a3}
+button{border:0;border-radius:9px;padding:10px 12px;background:#49c3a3;color:#09231e;font-weight:700;cursor:pointer;margin:4px 3px 0 0}
+button.secondary{background:#29434d;color:#edf3f5}button:hover{filter:brightness(1.1)}
+#status{font-size:12px;color:#9fd7c8;min-height:18px}
+#help{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);padding:8px 13px;background:#12232dcc;border:1px solid #42606a;border-radius:20px;font-size:12px;color:#d3e0e3;white-space:nowrap}
+@media(max-width:700px){#left{width:215px;left:8px;top:8px}#right{width:190px;right:8px;top:auto;bottom:58px}.panel{padding:10px}#help{font-size:10px;max-width:94%;white-space:normal;text-align:center}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="left" class="panel">
+<h1>🎱 3D Бильярд</h1>
+<p>Интерактивная симуляция бильярдного стола на WebGL (OpenGL ES).</p>
+<div class="row"><span>Сила удара</span><b id="powerVal">55%</b></div>
+<input id="power" type="range" min="10" max="100" value="55">
+<div class="row"><span>Направление</span><b id="angleVal">0°</b></div>
+<input id="angle" type="range" min="-180" max="180" value="0">
+<div class="row"><span>Закрутка</span><b id="spinVal">0</b></div>
+<input id="spin" type="range" min="-100" max="100" value="0">
+<button id="strike">Ударить (Space)</button>
+<button class="secondary" id="reset">Новая расстановка (R)</button>
+<div id="status">Выбери силу и направление удара.</div>
+</div>
+<div id="right" class="panel">
+<h2>УПРАВЛЕНИЕ</h2>
+<p><b>Мышь:</b> перетащи по столу, чтобы задать направление удара.</p>
+<p><b>Space:</b> удар по битку.</p>
+<p><b>R:</b> новая расстановка.</p>
+<p><b>WASD / стрелки:</b> поворот камеры.</p>
+<p><b>Колесо:</b> приблизить / отдалить.</p>
+<hr style="border:0;border-top:1px solid #42606a">
+<div class="row"><span>Шары в игре</span><b id="ballsCount">16</b></div>
+<div class="row"><span>Состояние</span><b id="motion">Покой</b></div>
+<p>Физика: импульс, упругое столкновение шаров, отскок от бортов, трение и лузы.</p>
+</div>
+<div id="help">Перетащи мышь по столу для прицеливания • Space — удар • R — сброс</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const canvas=document.querySelector('#view');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x111b22); scene.fog=new THREE.Fog(0x111b22,16,32);
+const camera=new THREE.PerspectiveCamera(43,innerWidth/innerHeight,.1,100);
+let camYaw=0,camPitch=.82,camDist=13;
+function updateCamera(){camera.position.set(Math.sin(camYaw)*camDist,Math.sin(camPitch)*camDist,Math.cos(camYaw)*camDist);camera.lookAt(0,0.45,0)}
+updateCamera();
+
+scene.add(new THREE.HemisphereLight(0xbad9ed,0x20301f,1.0));
+const key=new THREE.SpotLight(0xffefcf,190,25,Math.PI/4,.55,1.3);
+key.position.set(0,8,0);key.target.position.set(0,0,0);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.00015;scene.add(key,key.target);
+const fill=new THREE.PointLight(0x7cb7ff,22,18);fill.position.set(-5,4,4);scene.add(fill);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x202a30,roughness:.9}));
+floor.rotation.x=-Math.PI/2;floor.position.y=-.32;floor.receiveShadow=true;scene.add(floor);
+
+const table=new THREE.Group();scene.add(table);
+const W=5.4,L=9.6,R=.16,rail=.24;
+const wood=new THREE.MeshStandardMaterial({color:0x512b19,roughness:.28});
+const felt=new THREE.MeshStandardMaterial({color:0x08734b,roughness:.85});
+const top=new THREE.Mesh(new THREE.BoxGeometry(W,.22,L),felt);top.position.y=0;top.receiveShadow=true;table.add(top);
+function box(w,h,d,mat,x,y,z){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;table.add(m);return m}
+box(W+.5,.5,L+.5,wood,0,-.34,0);
+const railMat=new THREE.MeshStandardMaterial({color:0x0a553c,roughness:.55});
+const pocketPositions=[[-W/2,-L/2],[0,-L/2],[W/2,-L/2],[-W/2,L/2],[0,L/2],[W/2,L/2]];
+for(const z of [-L/2,L/2]){box(W,.22,.24,wood,0,.18,z)}
+for(const x of [-W/2,W/2]){box(.24,.22,L-.45,wood,x,.18,0)}
+for(const x of [-W/2+.11,W/2-.11])box(.12,.17,L-.55,railMat,x,.17,0);
+for(const z of [-L/2+.11,L/2-.11]){box(W/2-.28,.17,.12,railMat,-W/4,.17,z);box(W/2-.28,.17,.12,railMat,W/4,.17,z)}
+const pocketMat=new THREE.MeshStandardMaterial({color:0x05090b,roughness:1});
+for(const [x,z] of pocketPositions){let p=new THREE.Mesh(new THREE.CylinderGeometry(.27,.31,.16,32),pocketMat);p.position.set(x,.02,z);p.castShadow=true;table.add(p)}
+const lamp=new THREE.Group();scene.add(lamp);
+const shade=new THREE.Mesh(new THREE.CylinderGeometry(.25,.75,.42,32,1,true),new THREE.MeshStandardMaterial({color:0x18242a,metalness:.7,roughness:.3,side:THREE.DoubleSide}));
+shade.position.set(0,6.7,0);lamp.add(shade);
+const bulb=new THREE.Mesh(new THREE.SphereGeometry(.18,20,12),new THREE.MeshBasicMaterial({color:0xffe6a3}));bulb.position.set(0,6.48,0);lamp.add(bulb);
+const cord=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.4,8),new THREE.MeshStandardMaterial({color:0x111111}));cord.position.set(0,7.6,0);lamp.add(cord);
+
+const ballGeo=new THREE.SphereGeometry(R,32,24);
+const colors=[0xf5d72b,0x1756d1,0xd92d24,0x6d319d,0xf07b20,0x168b4b,0x8d1732,0x171717,0xf5d72b,0x1756d1,0xd92d24,0x6d319d,0xf07b20,0x168b4b,0x8d1732];
+let balls=[];
+const ballMats=colors.map(c=>new THREE.MeshPhysicalMaterial({color:c,roughness:.16,metalness:.02,clearcoat:1,clearcoatRoughness:.05}));
+const cueBallMat=new THREE.MeshPhysicalMaterial({color:0xf4f1e7,roughness:.12,clearcoat:1,clearcoatRoughness:.04});
+function addBall(x,z,i,isCue=false){const mesh=new THREE.Mesh(ballGeo,isCue?cueBallMat:ballMats[i%ballMats.length]);mesh.position.set(x,R+.12,z);mesh.castShadow=true;mesh.receiveShadow=true;table.add(mesh);balls.push({mesh,x,z,vx:0,vz:0,spin:0,alive:true,cue:isCue})}
+function reset(){for(const b of balls)table.remove(b.mesh);balls=[];addBall(0,2.65,0,true);let idx=0;for(let row=0;row<5;row++)for(let j=0;j<=row;j++){let x=(j-row/2)*R*2.08,z=-1.35-row*R*1.82;addBall(x,z,idx++);}updateUI();document.querySelector('#status').textContent='Шары расставлены. Можно наносить удар.'}
+reset();
+const cueGroup=new THREE.Group();scene.add(cueGroup);
+const cueMat=new THREE.MeshStandardMaterial({color:0xc18a4d,roughness:.35});
+const cueTipMat=new THREE.MeshStandardMaterial({color:0x2d6e9c,roughness:.5});
+let cue=new THREE.Mesh(new THREE.CylinderGeometry(.035,.065,3.7,16),cueMat);cue.rotation.x=Math.PI/2;cueGroup.add(cue);
+let tip=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.12,16),cueTipMat);tip.rotation.x=Math.PI/2;tip.position.z=-1.9;cueGroup.add(tip);
+function aimCue(){let b=balls.find(b=>b.cue&&b.alive);if(!b)return;let a=THREE.MathUtils.degToRad(+angle.value);cueGroup.position.set(b.x,R+.17,b.z);cueGroup.rotation.y=a;cue.position.z=-1.95}
+const power=document.querySelector('#power'),angle=document.querySelector('#angle'),spin=document.querySelector('#spin');
+power.oninput=()=>{powerVal.textContent=power.value+'%'};angle.oninput=()=>{angleVal.textContent=angle.value+'°';aimCue()};spin.oninput=()=>spinVal.textContent=spin.value;
+function strike(){let b=balls.find(b=>b.cue&&b.alive);if(!b||balls.some(b=>Math.hypot(b.vx,b.vz)>.03))return;let a=THREE.MathUtils.degToRad(+angle.value),p=+power.value/100;b.vx=Math.sin(a)*p*.22;b.vz=-Math.cos(a)*p*.22;b.spin=+spin.value/100;cueGroup.visible=false;document.querySelector('#status').textContent='Удар выполнен!'}
+document.querySelector('#strike').onclick=strike;document.querySelector('#reset').onclick=reset;
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();strike()}if(e.key.toLowerCase()==='r')reset();if(e.key.toLowerCase()==='a'||e.key==='ArrowLeft')camYaw-=.08;if(e.key.toLowerCase()==='d'||e.key==='ArrowRight')camYaw+=.08;if(e.key.toLowerCase()==='w'||e.key==='ArrowUp')camPitch=Math.min(1.35,camPitch+.05);if(e.key.toLowerCase()==='s'||e.key==='ArrowDown')camPitch=Math.max(.35,camPitch-.05);updateCamera()});
+addEventListener('wheel',e=>{camDist=THREE.MathUtils.clamp(camDist+e.deltaY*.008,8,20);updateCamera()},{passive:true});
+let drag=null;
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY}});
+canvas.addEventListener('pointerup',e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>15){let a=Math.atan2(dx,Math.max(1,Math.abs(dy)));angle.value=Math.round(THREE.MathUtils.radToDeg(a));angle.dispatchEvent(new Event('input'))}drag=null});
+function updateUI(){ballsCount.textContent=balls.filter(b=>b.alive).length}
+function inPocket(x,z){return pocketPositions.some(([px,pz])=>Math.hypot(x-px,z-pz)<.29)}
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.025),moving=false;
+for(let b of balls){if(!b.alive)continue;b.x+=b.vx*dt*60;b.z+=b.vz*dt*60;
+if(Math.abs(b.spin)>.01){let oldVx=b.vx;b.vx+=(-b.vz)*b.spin*.00055*dt*60;b.vz+=oldVx*b.spin*.00055*dt*60}
+let friction=Math.pow(.986,dt*60);b.vx*=friction;b.vz*=friction;
+if(Math.hypot(b.vx,b.vz)<.0018){b.vx=0;b.vz=0;b.spin*=.94}
+if(b.x>W/2-R-.12){b.x=W/2-R-.12;b.vx=-Math.abs(b.vx)*.88}
+if(b.x<-W/2+R+.12){b.x=-W/2+R+.12;b.vx=Math.abs(b.vx)*.88}
+if(b.z>L/2-R-.12){b.z=L/2-R-.12;b.vz=-Math.abs(b.vz)*.88}
+if(b.z<-L/2+R+.12){b.z=-L/2+R+.12;b.vz=Math.abs(b.vz)*.88}
+if(inPocket(b.x,b.z)){b.alive=false;table.remove(b.mesh);continue}
+b.mesh.position.set(b.x,R+.12,b.z);b.mesh.rotation.x+=b.vz*dt*2.5;b.mesh.rotation.z-=b.vx*dt*2.5;
+if(Math.hypot(b.vx,b.vz)>.002)moving=true}
+for(let i=0;i<balls.length;i++){let a=balls[i];if(!a.alive)continue;for(let j=i+1;j<balls.length;j++){let b=balls[j];if(!b.alive)continue;let dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),min=R*2;if(d>0&&d<min){let nx=dx/d,nz=dz/d,over=min-d;a.x-=nx*over/2;a.z-=nz*over/2;b.x+=nx*over/2;b.z+=nz*over/2;let rel=(b.vx-a.vx)*nx+(b.vz-a.vz)*nz;if(rel<0){let imp=-(1+.96)*rel/2;a.vx-=imp*nx;a.vz-=imp*nz;b.vx+=imp*nx;b.vz+=imp*nz}}}}
+aimCue();motion.textContent=moving?'Движение':'Покой';updateUI();renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
