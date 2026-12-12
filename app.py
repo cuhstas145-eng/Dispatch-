@@ -373,7 +373,7 @@ def safe_bootstrap(c: sqlite3.Connection, user: sqlite3.Row | None) -> dict:
         # Do not place workspace data in the page before a temporary password is replaced.
         return {"authenticated": True, "currentUser": public_user(user), "users": [public_user(user)],
                 "states": {key: [] for key in STATE_KEYS}, "versions": {key: 0 for key in STATE_KEYS}}
-    users = [public_user(row) for row in c.execute("SELECT * FROM users ORDER BY name COLLATE NOCASE").fetchall()]
+    users = [public_user(row) for row in c.execute("SELECT * FROM users ORDER BY CASE lower(username) WHEN 'ivan' THEN 0 WHEN 'max' THEN 1 WHEN 'alex' THEN 2 WHEN 'robert' THEN 3 WHEN 'andy' THEN 4 ELSE 99 END, name COLLATE NOCASE").fetchall()]
     states, versions = {}, {}
     for key, scope in STATE_KEYS.items():
         value, version = read_state(c, key, user["id"])
@@ -756,7 +756,7 @@ def change_password(body: ChangePasswordBody, request: Request, user: sqlite3.Ro
 @app.get("/api/users")
 def list_users(user: sqlite3.Row = Depends(admin_user)):
     with db() as c:
-        return {"users": [public_user(row) for row in c.execute("SELECT * FROM users ORDER BY name COLLATE NOCASE").fetchall()]}
+        return {"users": [public_user(row) for row in c.execute("SELECT * FROM users ORDER BY CASE lower(username) WHEN 'ivan' THEN 0 WHEN 'max' THEN 1 WHEN 'alex' THEN 2 WHEN 'robert' THEN 3 WHEN 'andy' THEN 4 ELSE 99 END, name COLLATE NOCASE").fetchall()]}
 
 
 @app.post("/api/users")
@@ -1549,7 +1549,7 @@ def finance_summary(user: sqlite3.Row = Depends(get_current_user)):
             }
 
         users = c.execute(
-            "SELECT id, name, username FROM users WHERE role='dispatcher' AND active=1 ORDER BY name COLLATE NOCASE"
+            "SELECT id, name, username FROM users WHERE role='dispatcher' AND active=1 ORDER BY CASE lower(username) WHEN 'ivan' THEN 0 WHEN 'max' THEN 1 WHEN 'alex' THEN 2 WHEN 'robert' THEN 3 WHEN 'andy' THEN 4 ELSE 99 END, name COLLATE NOCASE"
         ).fetchall()
         assignment_map = {
             (str(driver.get("name", "")), str(driver.get("truck", ""))): driver.get("dispatcherId")
@@ -1584,7 +1584,7 @@ def finance_summary(user: sqlite3.Row = Depends(get_current_user)):
 def list_finance_commissions(user: sqlite3.Row = Depends(admin_user)):
     with db() as c:
         dispatchers = c.execute(
-            "SELECT id, name, username FROM users WHERE role='dispatcher' AND active=1 ORDER BY name COLLATE NOCASE"
+            "SELECT id, name, username FROM users WHERE role='dispatcher' AND active=1 ORDER BY CASE lower(username) WHEN 'ivan' THEN 0 WHEN 'max' THEN 1 WHEN 'alex' THEN 2 WHEN 'robert' THEN 3 WHEN 'andy' THEN 4 ELSE 99 END, name COLLATE NOCASE"
         ).fetchall()
         values = {
             row["dispatcher_id"]: float(row["commission_percent"] or 0)
