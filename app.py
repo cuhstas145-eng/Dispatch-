@@ -235,6 +235,21 @@ def init_db() -> None:
             if "pro_viewer" not in user_columns:
                 c.execute("ALTER TABLE users ADD COLUMN pro_viewer INTEGER NOT NULL DEFAULT 0")
 
+        # Create the first administrator only on a genuinely empty users table.
+        # The temporary password is supplied through Render's secret environment
+        # variable and must be changed immediately after the first login.
+        bootstrap_password = os.getenv("CARGOSYNC_BOOTSTRAP_ADMIN_PASSWORD", "")
+        if bootstrap_password and not c.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+            bootstrap_name = os.getenv("CARGOSYNC_BOOTSTRAP_ADMIN_NAME", "Workspace Admin").strip() or "Workspace Admin"
+            bootstrap_username = os.getenv("CARGOSYNC_BOOTSTRAP_ADMIN_USERNAME", "admin").strip().lower() or "admin"
+            bootstrap_now = iso()
+            c.execute(
+                "INSERT INTO users(id,name,username,password_hash,role,active,must_change_password,created_at,created_by,pro_viewer) "
+                "VALUES(?,?,?,?, 'admin',1,1,?,NULL,0)",
+                ("user-" + uuid.uuid4().hex, bootstrap_name, bootstrap_username,
+                 password_hasher.hash(bootstrap_password), bootstrap_now),
+            )
+
 
 init_db()
 
