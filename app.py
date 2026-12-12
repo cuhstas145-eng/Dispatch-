@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import quote, urlencode
+from urllib.parse import parse_qs, quote, urlencode
 from urllib.request import Request as URLRequest, urlopen
 
 from argon2 import PasswordHasher
@@ -582,6 +582,16 @@ def home(request: Request):
               + "(function(){var b=window.__CARGOSYNC_BOOTSTRAP__;var ks=['cargosync_schedule_v2','cargosync_drivers_v1','reefer_dispatch_stage1_loads_v1'];"
               + "try{if(b&&b.authenticated){localStorage.setItem('cargosync_local_users_v1',JSON.stringify(b.users||[]));ks.forEach(function(k){localStorage.setItem(k,JSON.stringify((b.states||{})[k]||[]))})}else{localStorage.removeItem('cargosync_local_users_v1');ks.forEach(function(k){localStorage.removeItem(k)})}}catch(e){} })();</script>")
     html = html.replace("<!-- CARGOSYNC_BOOTSTRAP -->", inject)
+    login_error = request.query_params.get("login_error", "")
+    error_messages = {
+        "invalid": "Login or password is incorrect.",
+        "locked": "Too many sign-in attempts. Please wait 15 minutes and try again.",
+    }
+    error_message = error_messages.get(login_error)
+    if error_message:
+        old_error = '<div class="login-error" id="loginError" role="alert"></div>'
+        new_error = '<div class="login-error" id="loginError" role="alert" style="display:block">' + error_message + '</div>'
+        html = html.replace(old_error, new_error, 1)
     return HTMLResponse(html)
 
 
@@ -714,6 +724,30 @@ def login(body: LoginBody, request: Request, response: Response):
     response.set_cookie(SESSION_COOKIE, token, httponly=True, secure=COOKIE_SECURE or request.url.scheme == "https",
                         samesite="lax", max_age=SESSION_DAYS * 86400, path="/")
     return {"ok": True, "user": public_user(user)}
+
+
+@app.post("/login")
+async def login_form(request: Request, response: Response):
+    """Fallback HTML form login; works even when the browser's JS handler fails."""
+    raw_body = await request.body()
+    fields = parse_qs(raw_body.decode("utf-8", errors="replace"), keep_blank_values=True)
+    username = (fields.get("username") or [""])[0].strip().lower()
+    password = (fields.get("password") or [""])[0]
+
+    if not username or len(username) > 32 or not password or len(password) > 256:
+        error_code = "invalid"
+    else:
+        try:
+            login(LoginBody(username=username, password=password), request, response)
+            response.status_code = 303
+            response.headers["Location"] = "/"
+            return response
+        except HTTPException as exc:
+            error_code = "locked" if exc.status_code == 429 else "invalid"
+
+    response.status_code = 303
+    response.headers["Location"] = f"/?login_error={error_code}"
+    return response
 
 
 @app.post("/api/auth/logout")
