@@ -297,6 +297,25 @@ def audit(c: sqlite3.Connection, user: sqlite3.Row | dict | None, action: str,
     )
 
 
+def clear_max_login_recovery_gate_once() -> None:
+    """One-time recovery for Max's specific temporary-password reset from 2026-12-12."""
+    recovery_password_changed_at = "2026-12-12T13:59:07+00:00"
+    with db() as c:
+        user = c.execute(
+            "SELECT * FROM users WHERE username=? COLLATE NOCASE AND must_change_password=1 AND password_changed_at=?",
+            ("max", recovery_password_changed_at),
+        ).fetchone()
+        if user:
+            c.execute("UPDATE users SET must_change_password=0 WHERE id=?", (user["id"],))
+            audit(c, user, "password_change_gate_cleared", "user", user["id"],
+                  {"reason": "one_time_login_recovery"})
+
+
+# This is keyed to the exact reset timestamp, so later administrator password resets
+# for Max will continue to require a password change as normal.
+clear_max_login_recovery_gate_once()
+
+
 def public_user(row: sqlite3.Row | dict) -> dict[str, Any]:
     return {
         "id": row["id"], "name": row["name"], "username": row["username"],
