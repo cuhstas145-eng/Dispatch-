@@ -1604,6 +1604,31 @@ def bootstrap_admin_from_env() -> None:
 bootstrap_admin_from_env()
 
 
+def bootstrap_additional_admin_from_env() -> None:
+    """Create one explicitly configured additional admin account, once only."""
+    name = os.getenv("CARGOSYNC_BOOTSTRAP_EXTRA_ADMIN_NAME", "Stas").strip() or "Stas"
+    username = os.getenv("CARGOSYNC_BOOTSTRAP_EXTRA_ADMIN_USERNAME", "").strip().lower()
+    password = os.getenv("CARGOSYNC_BOOTSTRAP_EXTRA_ADMIN_PASSWORD", "")
+    if not username or not password:
+        return
+    if len(password) < 12:
+        raise RuntimeError("CARGOSYNC_BOOTSTRAP_EXTRA_ADMIN_PASSWORD must be at least 12 characters")
+    import re
+    if not re.fullmatch(r"[a-z0-9._]{3,32}", username):
+        raise RuntimeError("CARGOSYNC_BOOTSTRAP_EXTRA_ADMIN_USERNAME must be 3–32 letters, numbers, dots or underscores")
+    with db() as c:
+        if c.execute("SELECT 1 FROM users WHERE username=? COLLATE NOCASE", (username,)).fetchone():
+            return
+        user_id = "user-" + uuid.uuid4().hex
+        now = iso()
+        c.execute("INSERT INTO users(id,name,username,password_hash,role,active,must_change_password,created_at,created_by,password_changed_at) VALUES(?,?,?,?, 'admin',1,1,?,'bootstrap',?)",
+                  (user_id, name, username, password_hasher.hash(password), now, now))
+        audit(c, None, "bootstrap_admin_created", "user", user_id, {"username": username})
+
+
+bootstrap_additional_admin_from_env()
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app:app", host="0.0.0.0", port=int(os.getenv("PORT", "8000")), reload=False)
