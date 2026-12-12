@@ -1121,11 +1121,10 @@ def put_workspace_state(key: str, body: StateBody, user: sqlite3.Row = Depends(g
         if key == "cargosync_schedule_v2":
             for removed_id in set(old_by_id) - set(new_by_id):
                 if user["role"] == "admin" or can_edit_load(user, old_by_id[removed_id], drivers):
-                    docs = c.execute("SELECT stored_name FROM documents WHERE load_id=?", (removed_id,)).fetchall()
-                    for doc in docs:
-                        try: (UPLOAD_DIR / doc["stored_name"]).unlink(missing_ok=True)
-                        except OSError: pass
+                    # Remove every document category linked to the deleted load.
+                    # This keeps accessorial receipts from becoming orphaned rows.
                     c.execute("DELETE FROM documents WHERE load_id=?", (removed_id,))
+                    c.execute("DELETE FROM accessorial_documents WHERE load_id=?", (removed_id,))
         return {"ok": True, "key": key, "version": next_version, "updatedAt": now}
 
 
@@ -1482,7 +1481,9 @@ async def upload_document(load_id: str, doc_type: Literal["rate", "pod", "detent
 def download_document(load_id: str, doc_type: Literal["rate", "pod", "detention", "tonu", "layover", "pallet_exchange", "washout", "lumper"], user: sqlite3.Row = Depends(get_current_user)):
     table = "accessorial_documents" if doc_type in ACCESSORIAL_DOC_TYPES else "documents"
     with db() as c:
-        find_load_and_authorize(c, user, load_id)
+        # Dispatchers may only retrieve documents for loads assigned to them.
+        # Admins and Pro Viewers retain workspace-wide read access.
+        find_load_and_authorize(c, user, load_id, require_edit=True)
         row = c.execute(f"SELECT * FROM {table} WHERE load_id=? AND doc_type=?", (load_id, doc_type)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
