@@ -1381,7 +1381,7 @@ def put_workspace_state(key: str, body: StateBody, user: sqlite3.Row = Depends(g
                 amounts = l.get("accessorialAmounts", {})
                 if amounts is not None and not isinstance(amounts, dict):
                     raise HTTPException(status_code=400, detail="Accessorial amounts must be an object")
-                for charge in ("tonu", "detention", "layover"):
+                for charge in ("tonu", "detention", "layover", "lumper"):
                     raw_amount = (amounts or {}).get(charge, 0)
                     try:
                         amount = float(raw_amount or 0)
@@ -1470,7 +1470,7 @@ def finance_summary(user: sqlite3.Row = Depends(get_current_user)):
             return 0.0
 
     def summarize(load_list: list[dict], percent: float = 0.0) -> dict[str, Any]:
-        total_rate = tonu_total = detention_total = layover_total = 0.0
+        total_rate = tonu_total = detention_total = layover_total = lumper_total = 0.0
         rpm_rate = rpm_miles = 0.0
         missing_miles = load_count = 0
         for load in load_list:
@@ -1483,9 +1483,11 @@ def finance_summary(user: sqlite3.Row = Depends(get_current_user)):
             tonu = money_num(amounts.get("tonu", load.get("tonuAmount", 0)))
             detention = money_num(amounts.get("detention", load.get("detentionAmount", 0)))
             layover = money_num(amounts.get("layover", load.get("layoverAmount", 0)))
+            lumper = money_num(amounts.get("lumper", load.get("lumperAmount", 0)))
             tonu_total += tonu
             detention_total += detention
             layover_total += layover
+            lumper_total += lumper
 
             accessorials = {str(value).strip().lower() for value in (load.get("accessorials") or [])}
             is_tonu = "tonu" in accessorials or bool(load.get("tonu"))
@@ -1497,7 +1499,7 @@ def finance_summary(user: sqlite3.Row = Depends(get_current_user)):
                 elif rate > 0:
                     missing_miles += 1
 
-        accessorial_total = tonu_total + detention_total + layover_total
+        accessorial_total = tonu_total + detention_total + layover_total + lumper_total
         gross = total_rate + accessorial_total
         commission = min(100.0, max(0.0, float(percent or 0)))
         return {
@@ -1506,6 +1508,7 @@ def finance_summary(user: sqlite3.Row = Depends(get_current_user)):
             "tonuRevenue": round(tonu_total, 2),
             "detentionRevenue": round(detention_total, 2),
             "layoverRevenue": round(layover_total, 2),
+            "lumperRevenue": round(lumper_total, 2),
             "accessorialRevenue": round(accessorial_total, 2),
             "totalRevenue": round(gross, 2),
             "commissionPercent": commission,
