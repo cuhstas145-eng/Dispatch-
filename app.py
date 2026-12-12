@@ -322,8 +322,8 @@ def reset_admin_password_from_env_once() -> None:
     reset_id = os.getenv("CARGOSYNC_ADMIN_RESET_ID", "").strip()
     if not reset_password and not reset_id:
         return
-    if not reset_password or len(reset_password) < 16 or not reset_id or len(reset_id) > 64:
-        raise RuntimeError("Admin password reset requires a password of at least 16 characters and a reset ID")
+    if not reset_password or len(reset_password) < 8 or not reset_id or len(reset_id) > 64:
+        raise RuntimeError("Admin password reset requires a password of at least 8 characters and a reset ID")
     detail_json = json.dumps({"reset_id": reset_id}, ensure_ascii=False)
     with db() as c:
         admin = c.execute(
@@ -657,7 +657,7 @@ class LoginBody(BaseModel):
 class UserCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     username: str = Field(min_length=3, max_length=32)
-    password: str = Field(min_length=12, max_length=256)
+    password: str = Field(min_length=8, max_length=256)
     role: Literal["dispatcher", "viewer", "pro_viewer", "admin"] = "dispatcher"
 
     @field_validator("username")
@@ -679,12 +679,12 @@ class UserCreate(BaseModel):
 
 
 class PasswordBody(BaseModel):
-    password: str = Field(min_length=12, max_length=256)
+    password: str = Field(min_length=8, max_length=256)
 
 
 class ChangePasswordBody(BaseModel):
     current_password: str = Field(min_length=1, max_length=256)
-    new_password: str = Field(min_length=12, max_length=256)
+    new_password: str = Field(min_length=8, max_length=256)
 
 
 class DriverBody(BaseModel):
@@ -1941,8 +1941,8 @@ def get_audit(limit: int = 100, user: sqlite3.Row = Depends(admin_user)):
 
 def create_admin_user(name: str, username: str, password: str) -> str:
     username = username.strip().lower()
-    if len(password) < 12:
-        raise ValueError("Admin password must be at least 12 characters")
+    if len(password) < 8:
+        raise ValueError("Admin password must be at least 8 characters")
     import re
     if not re.fullmatch(r"[a-z0-9._]{3,32}", username):
         raise ValueError("Username must be 3–32 letters, numbers, dots or underscores")
