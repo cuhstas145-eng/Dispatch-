@@ -889,6 +889,73 @@ def bootstrap_team_roster_from_env() -> None:
 bootstrap_team_roster_from_env()
 
 
+def bootstrap_driver_notes_from_env() -> None:
+    """One-time import of driver detail notes from the December 2026 roster cell comments."""
+    raw = os.getenv("CARGOSYNC_DRIVER_NOTES_IMPORT", "").strip()
+    if not raw:
+        return
+    try:
+        items = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("CARGOSYNC_DRIVER_NOTES_IMPORT is not valid JSON") from exc
+    if not isinstance(items, list) or len(items) != 33:
+        raise RuntimeError("Driver notes import must contain exactly 33 driver records")
+    keys = set()
+    for item in items:
+        truck = str(item.get("truck", "")).strip()
+        trailer = str(item.get("trailerNumber", "")).strip()
+        notes = str(item.get("notes", ""))
+        if not truck or not trailer or not notes.strip() or len(notes) > 2000:
+            raise RuntimeError("Invalid or oversized driver notes record")
+        key = (truck, trailer)
+        if key in keys:
+            raise RuntimeError("Duplicate truck/trailer in driver notes import: " + "/".join(key))
+        keys.add(key)
+    with db() as c:
+        if c.execute("SELECT 1 FROM audit_log WHERE action='driver_notes_import' LIMIT 1").fetchone():
+            return
+        drivers, version = read_state(c, "cargosync_drivers_v1")
+        if not isinstance(drivers, list):
+            raise RuntimeError("Driver roster is missing; refusing to import notes")
+        updated = 0
+        for item in items:
+            truck = str(item["truck"]).strip()
+            trailer = str(item["trailerNumber"]).strip()
+            matches = [
+                d for d in drivers
+                if str(d.get("truck", "")).strip() == truck
+                and str(d.get("trailerNumber", "")).strip() == trailer
+            ]
+            if len(matches) != 1:
+                raise RuntimeError(
+                    f"Expected exactly one existing driver for truck {truck} / trailer {trailer}; found {len(matches)}"
+                )
+            target = matches[0]
+            target["notes"] = str(item["notes"])
+            phone = str(item.get("phone", "")).strip()
+            if phone:
+                target["phone"] = phone
+            updated += 1
+        if updated != 33:
+            raise RuntimeError(f"Expected to update 33 driver notes, updated {updated}")
+        now = iso()
+        c.execute(
+            "INSERT INTO workspace_state(state_key,user_id,value_json,version,updated_at,updated_by) "
+            "VALUES('cargosync_drivers_v1','',?,?,?,?) "
+            "ON CONFLICT(state_key,user_id) DO UPDATE SET value_json=excluded.value_json,"
+            "version=workspace_state.version+1,updated_at=excluded.updated_at,updated_by=excluded.updated_by",
+            (json.dumps(drivers, ensure_ascii=False), version + 1, now, "driver_notes_import"),
+        )
+        audit(c, None, "driver_notes_import", "workspace", "team", {
+            "driversUpdated": updated,
+            "source": "Schedule December 2026 cell notes",
+            "phonesUpdated": sum(1 for item in items if str(item.get("phone", "")).strip()),
+        })
+
+
+bootstrap_driver_notes_from_env()
+
+
 # Map services are proxied through CargoSync so browser CORS policies and tracking
 # protection do not silently break geocoding or driving-route requests.
 _MAP_CACHE: dict[str, tuple[float, Any]] = {}
