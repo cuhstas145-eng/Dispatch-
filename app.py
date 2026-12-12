@@ -1985,16 +1985,21 @@ def bootstrap_additional_admin_from_env() -> None:
     name = os.getenv("CARGOSYNC_BOOTSTRAP_EXTRA_ADMIN_NAME", "Stas").strip() or "Stas"
     username = os.getenv("CARGOSYNC_BOOTSTRAP_EXTRA_ADMIN_USERNAME", "").strip().lower()
     password = os.getenv("CARGOSYNC_BOOTSTRAP_EXTRA_ADMIN_PASSWORD", "")
-    if not username or not password:
+    if not username:
         return
-    if len(password) < 12:
-        raise RuntimeError("CARGOSYNC_BOOTSTRAP_EXTRA_ADMIN_PASSWORD must be at least 12 characters")
     import re
     if not re.fullmatch(r"[a-z0-9._]{3,32}", username):
         raise RuntimeError("CARGOSYNC_BOOTSTRAP_EXTRA_ADMIN_USERNAME must be 3–32 letters, numbers, dots or underscores")
     with db() as c:
         if c.execute("SELECT 1 FROM users WHERE username=? COLLATE NOCASE", (username,)).fetchone():
             return
+        if not password and username == "stas" and os.getenv("CARGOSYNC_BOOTSTRAP_EXTRA_ADMIN_GENERATE_ONCE") == "1":
+            password = secrets.token_urlsafe(24)
+            print(f"CARGOSYNC_ONE_TIME_ADMIN username={username} temporary_password={password}", flush=True)
+        if not password:
+            return
+        if len(password) < 12:
+            raise RuntimeError("CARGOSYNC_BOOTSTRAP_EXTRA_ADMIN_PASSWORD must be at least 12 characters")
         user_id = "user-" + uuid.uuid4().hex
         now = iso()
         c.execute("INSERT INTO users(id,name,username,password_hash,role,active,must_change_password,created_at,created_by,password_changed_at) VALUES(?,?,?,?, 'admin',1,1,?,'bootstrap',?)",
