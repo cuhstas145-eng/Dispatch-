@@ -316,6 +316,41 @@ def clear_max_login_recovery_gate_once() -> None:
 clear_max_login_recovery_gate_once()
 
 
+def reset_admin_password_from_env_once() -> None:
+    """Apply an explicitly configured, one-time admin password reset."""
+    reset_password = os.getenv("CARGOSYNC_ADMIN_RESET_PASSWORD", "")
+    reset_id = os.getenv("CARGOSYNC_ADMIN_RESET_ID", "").strip()
+    if not reset_password and not reset_id:
+        return
+    if not reset_password or len(reset_password) < 16 or not reset_id or len(reset_id) > 64:
+        raise RuntimeError("Admin password reset requires a password of at least 16 characters and a reset ID")
+    detail_json = json.dumps({"reset_id": reset_id}, separators=(",", ":"))
+    with db() as c:
+        admin = c.execute(
+            "SELECT * FROM users WHERE username=? AND role='admin' AND active=1",
+            ("admin",),
+        ).fetchone()
+        if not admin:
+            raise RuntimeError("Active admin account was not found; refusing password reset")
+        done = c.execute(
+            "SELECT 1 FROM audit_log WHERE action=? AND target_id=? AND detail_json=? LIMIT 1",
+            ("admin_password_reset_env_once", admin["id"], detail_json),
+        ).fetchone()
+        if done:
+            return
+        changed_at = iso()
+        c.execute(
+            "UPDATE users SET password_hash=?,must_change_password=1,password_changed_at=? WHERE id=?",
+            (password_hasher.hash(reset_password), changed_at, admin["id"]),
+        )
+        c.execute("DELETE FROM sessions WHERE user_id=?", (admin["id"],))
+        audit(c, admin, "admin_password_reset_env_once", "user", admin["id"], {"reset_id": reset_id})
+    print("CargoSync: one-time admin password reset applied; active sessions revoked.", flush=True)
+
+
+reset_admin_password_from_env_once()
+
+
 def public_user(row: sqlite3.Row | dict) -> dict[str, Any]:
     return {
         "id": row["id"], "name": row["name"], "username": row["username"],
