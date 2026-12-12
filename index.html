@@ -504,26 +504,25 @@ function addModalExtraStop(kind,value=''){
  const isPU=kind==='pu',container=$(isPU?'slExtraPUs':'slExtraDrops');
  if(!container||container.querySelectorAll('.modal-extra-stop-row').length>=MODAL_EXTRA_STOP_LIMIT)return null;
  const number=container.querySelectorAll('.modal-extra-stop-row').length+2;
+ const saved=typeof value==='string'?{address:value}:((value&&typeof value==='object')?value:{});
  const row=document.createElement('div');row.className='modal-extra-stop-row';
- const field=document.createElement('div');field.className='modal-extra-stop-field';
+ const makeField=(caption,control)=>{const field=document.createElement('div');field.className='modal-extra-stop-field';const label=document.createElement('label');label.textContent=caption;label.htmlFor=control.id;field.append(label,control);return field};
  const input=document.createElement('input');input.type='text';input.className='modal-extra-location';
- input.id='slExtraStop_'+(++modalExtraStopCounter);input.placeholder='City, State or ZIP';
- input.autocomplete='off';input.value=String(value||'');
- const label=document.createElement('label');label.htmlFor=input.id;
- label.textContent=(isPU?'Additional PU #':'Additional Drop #')+number;
- field.append(label,input);
+ input.id='slExtraStop_'+(++modalExtraStopCounter);input.placeholder='City, State or ZIP';input.autocomplete='off';input.value=String(saved.address||'');
+ const time=document.createElement('input');time.type='time';time.step='60';time.className='modal-extra-time';time.id='slExtraTime_'+modalExtraStopCounter;time.value=String(saved.time||'');
+ const appointment=document.createElement('select');appointment.className='modal-extra-appointment';appointment.id='slExtraAppointment_'+modalExtraStopCounter;
+ appointment.innerHTML='<option value="FCFS">FCFS</option><option value="APPT">APPT</option>';appointment.value=saved.appointmentType==='APPT'?'APPT':'FCFS';
+ const addressField=makeField((isPU?'Additional PU #':'Additional Drop #')+number,input);
+ row.append(addressField,makeField('Time',time),makeField('Type',appointment));
  const remove=document.createElement('button');remove.type='button';remove.className='secondary small danger modal-extra-stop-remove';
- remove.textContent='×';remove.setAttribute('aria-label','Remove '+(isPU?'additional pickup':'additional drop'));
- remove.title='Remove stop';
+ remove.textContent='×';remove.setAttribute('aria-label','Remove '+(isPU?'additional pickup':'additional drop'));remove.title='Remove stop';
  remove.addEventListener('click',()=>{row.remove();renumberModalExtraStops(kind);updateModalExtraStopButtons();modalDirty=true});
- row.append(field,remove);container.appendChild(row);
- installCityAutocomplete(input);
- return input;
+ row.append(remove);container.appendChild(row);installCityAutocomplete(input);return input;
 }
 function renumberModalExtraStops(kind){
  const isPU=kind==='pu',container=$(isPU?'slExtraPUs':'slExtraDrops');
  [...container.querySelectorAll('.modal-extra-stop-row')].forEach((row,index)=>{
-  const label=row.querySelector('label');
+  const label=row.querySelector('.modal-extra-stop-field:first-child label');
   if(label)label.textContent=(isPU?'Additional PU #':'Additional Drop #')+(index+2);
  });
 }
@@ -534,7 +533,11 @@ function renderModalExtraStops(kind,values){
 }
 function readModalExtraStops(kind){
  const container=$(kind==='pu'?'slExtraPUs':'slExtraDrops');
- return [...container.querySelectorAll('.modal-extra-location')].map(input=>input.value.trim()).filter(Boolean);
+ return [...container.querySelectorAll('.modal-extra-stop-row')].map(row=>({
+  address:row.querySelector('.modal-extra-location')?.value.trim()||'',
+  time:row.querySelector('.modal-extra-time')?.value||'',
+  appointmentType:row.querySelector('.modal-extra-appointment')?.value||'FCFS'
+ })).filter(stop=>stop.address);
 }
 $('addExtraPU').addEventListener('click',()=>{const input=addModalExtraStop('pu');if(input)input.focus();updateModalExtraStopButtons()});
 $('addExtraDrop').addEventListener('click',()=>{const input=addModalExtraStop('drop');if(input)input.focus();updateModalExtraStopButtons()});
@@ -558,7 +561,7 @@ async function openSavedDoc(type){if(!editId){alert('Save the load before openin
 $('viewRateDocument').addEventListener('click',()=>openSavedDoc('rate'));$('viewPodDocument').addEventListener('click',()=>openSavedDoc('pod'));
 $('driverRows').addEventListener('click',e=>{let b=e.target.closest('[data-edit]');if(!b)return;let l=loads.find(x=>x.id===b.dataset.edit);if(l)openModal(l)});
 $('driverRows').addEventListener('pointerdown',e=>{if(!mayEdit())return;if(e.target.closest('[data-edit]'))return;let c=e.target.closest('.day-cell');if(!c)return;const cu=window.CargoSyncAuth?.currentUser;if(cu?.role==='dispatcher'&&!drivers.some(d=>d.name===c.dataset.driver&&String(d.truck)===String(c.dataset.truck)&&d.dispatcherId===cu.id))return;drag={driver:c.dataset.driver,driverId:c.dataset.driverId,dispatcherId:c.dataset.dispatcherId,truck:c.dataset.truck,start:c.dataset.date,end:c.dataset.date,origin:c};c.classList.add('drop-target');e.preventDefault()});$('driverRows').addEventListener('pointerover',e=>{if(!drag)return;let c=e.target.closest('.day-cell');if(!c){c=document.elementsFromPoint(e.clientX,e.clientY).find(el=>el.classList?.contains('day-cell'))}if(!c||c.dataset.driver!==drag.driver)return;drag.end=c.dataset.date;document.querySelectorAll('.day-cell.drop-target').forEach(x=>x.classList.remove('drop-target'));let a=drag.start<drag.end?drag.start:drag.end,b=drag.start>drag.end?drag.start:drag.end;document.querySelectorAll(`.day-cell[data-driver="${CSS.escape(drag.driver)}"]`).forEach(x=>{if(x.dataset.date>=a&&x.dataset.date<=b)x.classList.add('drop-target')})});window.addEventListener('pointerup',()=>{if(!drag)return;let d=drag;document.querySelectorAll('.day-cell.drop-target').forEach(x=>x.classList.remove('drop-target'));drag=null;const a=d.start<d.end?d.start:d.end,b=d.start>d.end?d.start:d.end;openModal({driver:d.driver,driverId:d.driverId,dispatcherId:d.dispatcherId,truck:d.truck,puDate:a,delDate:b})});
-$('openPlannerFromModal').addEventListener('click',()=>{const pu=$('slPU').value.trim(),del=$('slDEL').value.trim(),rate=$('slRate').value,extraRouteStops=[...readModalExtraStops('pu').map(address=>({type:'Pickup',address})),...readModalExtraStops('drop').map(address=>({type:'Delivery',address}))];if(!closeModal())return;if(pu)$('pickupLocation').value=pu;if(del)$('deliveryLocation').value=del;if(rate)$('rate').value=rate;if($('stopList')&&$('addStop')){$('stopList').innerHTML='';extraRouteStops.forEach(stop=>{$('addStop').click();const row=$('stopList').lastElementChild;if(!row)return;const type=row.querySelector('.stop-type'),address=row.querySelector('.stop-address');if(type){type.value=stop.type;type.dispatchEvent(new Event('change',{bubbles:true}))}if(address){address.value=stop.address;address.dispatchEvent(new Event('input',{bubbles:true}))}})}window.setCargoView?.('route');setTimeout(()=>{document.querySelector('#truckLocation').scrollIntoView({behavior:'smooth',block:'center'});$('routeState').textContent='PU, additional pickups, drops and Rate transferred from Schedule. Enter the truck’s current location, then calculate the route.';document.querySelector('#calculateRoute').focus({preventScroll:true});window.dispatchEvent(new Event('resize'))},250)});
+$('openPlannerFromModal').addEventListener('click',()=>{const pu=$('slPU').value.trim(),del=$('slDEL').value.trim(),rate=$('slRate').value,extraRouteStops=[...readModalExtraStops('pu').map(stop=>({type:'Pickup',address:stop.address,time:stop.time,appointmentType:stop.appointmentType})),...readModalExtraStops('drop').map(stop=>({type:'Delivery',address:stop.address,time:stop.time,appointmentType:stop.appointmentType}))];if(!closeModal())return;if(pu)$('pickupLocation').value=pu;if(del)$('deliveryLocation').value=del;if(rate)$('rate').value=rate;if($('stopList')&&$('addStop')){$('stopList').innerHTML='';extraRouteStops.forEach(stop=>{$('addStop').click();const row=$('stopList').lastElementChild;if(!row)return;const type=row.querySelector('.stop-type'),address=row.querySelector('.stop-address');if(type){type.value=stop.type;type.dispatchEvent(new Event('change',{bubbles:true}))}if(address){address.value=stop.address;address.dispatchEvent(new Event('input',{bubbles:true}))}})}window.setCargoView?.('route');setTimeout(()=>{document.querySelector('#truckLocation').scrollIntoView({behavior:'smooth',block:'center'});$('routeState').textContent='PU, additional pickups, drops and Rate transferred from Schedule. Enter the truck’s current location, then calculate the route.';document.querySelector('#calculateRoute').focus({preventScroll:true});window.dispatchEvent(new Event('resize'))},250)});
 render();
 })();
 </script>
@@ -887,11 +890,12 @@ function financeMoney(value){return '$'+Number(value||0).toLocaleString('en-US',
 /* Extra PU and Drop entries in the Schedule editor */
 .modal-extra-stop-section{display:flex;flex-direction:column;gap:8px;margin-top:-5px}
 .modal-extra-stop-list{display:grid;gap:8px}
-.modal-extra-stop-row{display:flex;align-items:flex-end;gap:8px;min-width:0}
-.modal-extra-stop-field{flex:1;min-width:0}
+.modal-extra-stop-row{display:grid;grid-template-columns:minmax(0,1fr) 118px 112px 40px;align-items:end;gap:8px;min-width:0;padding:10px;border:1px solid #263c4c;border-radius:10px;background:#0d1923}
+.modal-extra-stop-field{min-width:0}
 .modal-extra-stop-field label{display:block;margin:0 0 5px;color:var(--muted);font-size:12px;font-weight:650}
-.modal-extra-stop-field input{width:100%;min-width:0}
-.modal-extra-stop-remove{flex:0 0 auto;min-width:40px;min-height:40px;padding:8px 12px}
+.modal-extra-stop-field input,.modal-extra-stop-field select{width:100%;min-width:0;min-height:40px;padding:8px}
+.modal-extra-stop-remove{min-width:40px;min-height:40px;padding:8px 12px}
+@media(max-width:600px){.modal-extra-stop-row{grid-template-columns:minmax(0,1fr) minmax(105px,36%);gap:8px}.modal-extra-stop-row .modal-extra-stop-field:first-child{grid-column:1/-1}.modal-extra-stop-remove{justify-self:end}}
 .modal-extra-stop-add{width:100%;min-height:42px;border:1px dashed #3c6a7f;color:#dff5ff;background:#132b39}
 .modal-extra-stop-add:disabled{opacity:.45;cursor:not-allowed}
 </style><div id="cargoCloudNotice" role="status" aria-live="polite"></div><script>window.showCargoCloudNotice=(message)=>{const el=document.getElementById('cargoCloudNotice');if(!el)return;el.textContent=String(message);el.style.display='block';clearTimeout(window.__cargoCloudNoticeTimer);window.__cargoCloudNoticeTimer=setTimeout(()=>el.style.display='none',6000)};</script>
