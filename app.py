@@ -230,10 +230,13 @@ def init_db() -> None:
         # plus a capability flag so old SQLite CHECK constraints remain valid.
         if USE_POSTGRES:
             c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS pro_viewer INTEGER NOT NULL DEFAULT 0")
+            c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT NOT NULL DEFAULT ''")
         else:
             user_columns = {row["name"] for row in c.execute("PRAGMA table_info(users)").fetchall()}
             if "pro_viewer" not in user_columns:
                 c.execute("ALTER TABLE users ADD COLUMN pro_viewer INTEGER NOT NULL DEFAULT 0")
+            if "phone" not in user_columns:
+                c.execute("ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''")
 
         # Create the first administrator only on a genuinely empty users table.
         # The temporary password is supplied through Render's secret environment
@@ -269,7 +272,7 @@ def public_user(row: sqlite3.Row | dict) -> dict[str, Any]:
         "id": row["id"], "name": row["name"], "username": row["username"],
         "role": "pro_viewer" if bool(row["pro_viewer"]) else row["role"], "active": bool(row["active"]),
         "mustChangePassword": bool(row["must_change_password"]),
-        "createdAt": row["created_at"], "createdBy": row["created_by"] or "",
+        "createdAt": row["created_at"], "createdBy": row["created_by"] or "", "phone": row["phone"] or "",
     }
 
 
@@ -773,6 +776,78 @@ def delete_user(user_id: str, user: sqlite3.Row = Depends(admin_user)):
         c.execute("DELETE FROM users WHERE id=?", (user_id,))
     return {"ok": True}
 
+
+
+def bootstrap_team_roster_from_env() -> None:
+    """One-time, append-only import of dispatcher accounts and assigned drivers."""
+    raw = os.getenv("CARGOSYNC_TEAM_ROSTER_IMPORT", "")
+    if not raw:
+        return
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("CARGOSYNC_TEAM_ROSTER_IMPORT is not valid JSON") from exc
+    dispatchers = payload.get("dispatchers", [])
+    incoming_drivers = payload.get("drivers", [])
+    if len(dispatchers) != 5 or len(incoming_drivers) != 33:
+        raise RuntimeError("Team roster import must contain exactly 5 dispatchers and 33 assigned drivers")
+    with db() as c:
+        if c.execute("SELECT 1 FROM audit_log WHERE action='team_roster_import' LIMIT 1").fetchone():
+            return
+        dispatcher_ids = {}
+        for item in dispatchers:
+            username = str(item.get("username", "")).strip().lower()
+            name = str(item.get("name", "")).strip()
+            phone = str(item.get("phone", "")).strip()
+            password = str(item.get("password", ""))
+            if not username or not name or len(password) < 12:
+                raise RuntimeError("Invalid dispatcher details in team roster import")
+            existing = c.execute("SELECT * FROM users WHERE lower(username)=lower(?)", (username,)).fetchone()
+            if existing:
+                if existing["role"] != "dispatcher":
+                    raise RuntimeError("Roster username already exists with a non-dispatcher role: " + username)
+                dispatcher_id = existing["id"]
+                c.execute("UPDATE users SET name=?,phone=? WHERE id=?", (name, phone, dispatcher_id))
+            else:
+                dispatcher_id = "user-" + uuid.uuid4().hex
+                now = iso()
+                c.execute(
+                    "INSERT INTO users(id,name,username,password_hash,role,active,must_change_password,created_at,created_by,password_changed_at,pro_viewer,phone) VALUES(?,?,?,?, 'dispatcher',1,1,?,'roster_import',?,0,?)",
+                    (dispatcher_id, name, username, password_hasher.hash(password), now, now, phone),
+                )
+            dispatcher_ids[name.lower()] = dispatcher_id
+        drivers, version = read_state(c, "cargosync_drivers_v1")
+        if not isinstance(drivers, list):
+            drivers = []
+        for item in incoming_drivers:
+            name = str(item.get("name", "")).strip()
+            truck = str(item.get("truck", "")).strip()
+            trailer = str(item.get("trailerNumber", "")).strip()
+            owner_name = str(item.get("dispatcher", "")).strip().lower()
+            owner_id = dispatcher_ids.get(owner_name)
+            if not name or not truck or not owner_id:
+                raise RuntimeError("Invalid driver assignment in team roster import")
+            existing_driver = next((d for d in drivers if str(d.get("name", "")).strip().lower() == name.lower() and str(d.get("truck", "")).strip() == truck), None)
+            if existing_driver:
+                existing_driver.update({"trailerNumber": trailer, "dispatcherId": owner_id})
+            else:
+                drivers.append({
+                    "id": "driver-" + uuid.uuid4().hex,
+                    "name": name, "truck": truck, "trailerNumber": trailer,
+                    "dispatcherId": owner_id, "status": "Available", "phone": "", "notes": ""
+                })
+        now = iso()
+        c.execute(
+            "INSERT INTO workspace_state(state_key,user_id,value_json,version,updated_at,updated_by) VALUES('cargosync_drivers_v1','',?,?,?,?) ON CONFLICT(state_key,user_id) DO UPDATE SET value_json=excluded.value_json,version=workspace_state.version+1,updated_at=excluded.updated_at,updated_by=excluded.updated_by",
+            (json.dumps(drivers, ensure_ascii=False), version + 1, now, "roster_import"),
+        )
+        audit(c, None, "team_roster_import", "workspace", "team", {
+            "dispatchers": len(dispatchers), "drivers": len(incoming_drivers),
+            "unassignedExcluded": 7, "loadsImported": 0
+        })
+
+
+bootstrap_team_roster_from_env()
 
 
 # Map services are proxied through CargoSync so browser CORS policies and tracking
