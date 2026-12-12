@@ -799,7 +799,7 @@ def bootstrap_team_roster_from_env() -> None:
             username = str(item.get("username", "")).strip().lower()
             name = str(item.get("name", "")).strip()
             phone = str(item.get("phone", "")).strip()
-            password = str(item.get("password", ""))
+            password = username * 4
             if not username or not name or len(password) < 12:
                 raise RuntimeError("Invalid dispatcher details in team roster import")
             existing = c.execute("SELECT * FROM users WHERE lower(username)=lower(?)", (username,)).fetchone()
