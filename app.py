@@ -956,6 +956,110 @@ def bootstrap_driver_notes_from_env() -> None:
 bootstrap_driver_notes_from_env()
 
 
+def bootstrap_dec14_schedule_from_env() -> None:
+    """One-time import of the December 14 driver schedule as clearly marked drafts."""
+    raw = os.getenv("CARGOSYNC_DEC14_SCHEDULE_IMPORT", "").strip()
+    if not raw:
+        return
+    try:
+        items = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("CARGOSYNC_DEC14_SCHEDULE_IMPORT is not valid JSON") from exc
+    if not isinstance(items, list) or len(items) != 21:
+        raise RuntimeError("December 14 schedule import must contain exactly 21 rows")
+    seen = set()
+    for item in items:
+        name = str(item.get("driver", "")).strip()
+        truck = str(item.get("truck", "")).strip()
+        delivery = str(item.get("delivery", "")).strip()
+        source_row = int(item.get("sourceRow", 0))
+        if not name or not truck or not delivery or not source_row:
+            raise RuntimeError("Invalid driver, truck, destination, or source row in December 14 import")
+        key = (name.lower(), truck)
+        if key in seen:
+            raise RuntimeError("Duplicate driver/truck in December 14 import: " + name + "/" + truck)
+        seen.add(key)
+    with db() as c:
+        if c.execute("SELECT 1 FROM audit_log WHERE action='dec14_schedule_import' LIMIT 1").fetchone():
+            return
+        drivers, _ = read_state(c, "cargosync_drivers_v1")
+        if not isinstance(drivers, list) or not drivers:
+            raise RuntimeError("CargoSync driver roster is missing; refusing December 14 import")
+        loads, version = read_state(c, "cargosync_schedule_v2")
+        if loads:
+            raise RuntimeError("CargoSync Schedule already contains loads; refusing to overwrite or merge automatically")
+        imported = []
+        for item in items:
+            name = str(item["driver"]).strip()
+            truck = str(item["truck"]).strip()
+            matches = [
+                driver for driver in drivers
+                if str(driver.get("name", "")).strip().lower() == name.lower()
+                and str(driver.get("truck", "")).strip() == truck
+            ]
+            if len(matches) != 1:
+                raise RuntimeError(
+                    f"Expected exactly one roster match for {name} / truck {truck}; found {len(matches)}"
+                )
+            driver = matches[0]
+            actual_number = str(item.get("number", "")).strip()
+            load_number = actual_number or ("PENDING-" + truck)
+            source_note = str(item.get("sourceNote", "")).strip()
+            if source_note and actual_number:
+                note_lines = source_note.splitlines()
+                first = note_lines[0].strip().lstrip("#").strip() if note_lines else ""
+                if first == actual_number:
+                    source_note = "\n".join(note_lines[1:]).strip()
+            notes = [
+                "Draft imported from Schedule December 2026, row for 14 Dec.",
+                "Pickup location, rate, and broker are not present in the source. The 14 Dec date is the schedule-column marker only; pickup/delivery appointment details are not confirmed.",
+            ]
+            if not actual_number:
+                notes.append("PENDING load number: no ProTransport number was present in the source.")
+            if source_note:
+                notes.append("Excel note: " + source_note)
+            imported.append({
+                "id": "excel-dec14-2026-row-" + str(int(item["sourceRow"])),
+                "number": load_number,
+                "rate": 0,
+                "driver": name,
+                "truck": truck,
+                "dispatcherId": driver.get("dispatcherId"),
+                "pu": "",
+                "del": str(item["delivery"]).strip(),
+                "puDate": "2026-12-14",
+                "delDate": "2026-12-14",
+                "status": "scheduled",
+                "broker": "",
+                "notes": "\n".join(notes),
+                "createdBy": "excel_dec14_import",
+                "updatedBy": "excel_dec14_import",
+            })
+        now = iso()
+        c.execute(
+            "INSERT INTO workspace_state(state_key,user_id,value_json,version,updated_at,updated_by) "
+            "VALUES('cargosync_schedule_v2','',?,?,?,?) "
+            "ON CONFLICT(state_key,user_id) DO UPDATE SET value_json=excluded.value_json,"
+            "version=workspace_state.version+1,updated_at=excluded.updated_at,updated_by=excluded.updated_by",
+            (json.dumps(imported, ensure_ascii=False), version + 1, now, "excel_dec14_import"),
+        )
+        audit(c, None, "dec14_schedule_import", "workspace", "2026-12-14", {
+            "loadsImported": len(imported),
+            "withSourceLoadNumbers": sum(1 for item in items if str(item.get("number", "")).strip()),
+            "pendingNumbers": sum(1 for item in items if not str(item.get("number", "")).strip()),
+            "source": "Reliable Freight Transportation LLC 2025.xlsx / Schedule December 2026",
+            "drafts": True,
+        })
+        print(
+            f"CargoSync December 14 schedule import: {len(imported)} draft rows, "
+            f"{sum(1 for item in items if str(item.get('number', '')).strip())} source load numbers",
+            flush=True,
+        )
+
+
+bootstrap_dec14_schedule_from_env()
+
+
 # Map services are proxied through CargoSync so browser CORS policies and tracking
 # protection do not silently break geocoding or driving-route requests.
 _MAP_CACHE: dict[str, tuple[float, Any]] = {}
