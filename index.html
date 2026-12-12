@@ -397,8 +397,42 @@ body.load-modal-open #routeMap .leaflet-marker-pane{display:none!important}
  <div class="admin-notice"><b>Workspace security:</b> passwords are hashed on the server; account and load permissions are enforced by the API. Use HTTPS for public access, keep regular backups of the server data directory, and never share temporary passwords in public channels.</div>
 </section>
 <div class="login-overlay" id="loginOverlay" role="dialog" aria-modal="true" aria-labelledby="loginTitle"><div class="login-card"><div class="login-brand"><div class="login-brand-mark">CS</div><div><h2>CargoSync</h2><small>DISPATCH WORKSPACE</small></div></div><h3 id="loginTitle">Sign in to your workspace</h3><p>Use your personal account to open Route Planner, the shared team Schedule and documents.</p><form class="login-form" id="loginForm"><div><label for="loginUsername">Login</label><input id="loginUsername" name="username" required autocomplete="username" placeholder="Username"></div><div><label for="loginPassword">Password</label><input id="loginPassword" name="password" type="password" required autocomplete="current-password" placeholder="Password"></div><div class="login-error" id="loginError" role="alert"></div><button type="submit">Sign in</button></form><div class="login-demo"><b>Workspace access</b><br>Accounts are created by your workspace administrator. Use the login and password you were given.</div><div class="login-warning">Secure sign-in is handled by the CargoSync server. Schedule data and documents are shared with authorized team members.</div></div></div>
-
-
+<script>
+/* Independent sign-in handler: prevents native GET submission even if the main app script fails. */
+document.addEventListener('submit', async function(event) {
+  const form = event.target;
+  if (!form || form.id !== 'loginForm') return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const username = document.getElementById('loginUsername')?.value.trim().toLowerCase() || '';
+  const password = document.getElementById('loginPassword')?.value || '';
+  const errorBox = document.getElementById('loginError');
+  const button = form.querySelector('button[type="submit"]');
+  if (errorBox) { errorBox.style.display = 'none'; errorBox.textContent = ''; }
+  if (button) button.disabled = true;
+  try {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ username, password })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || result.message || 'Sign-in failed. Please check your login and password.');
+    if (result.user?.mustChangePassword) sessionStorage.setItem('cargosync_force_current_password', password);
+    else sessionStorage.removeItem('cargosync_force_current_password');
+    location.reload();
+  } catch (error) {
+    if (errorBox) {
+      errorBox.textContent = error.message || 'Could not sign in. Please try again.';
+      errorBox.style.display = 'block';
+    } else {
+      alert(error.message || 'Could not sign in. Please try again.');
+    }
+    if (button) button.disabled = false;
+  }
+}, true);
+</script>
 <script>
 (()=>{
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
