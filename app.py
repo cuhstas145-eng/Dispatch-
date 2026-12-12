@@ -324,7 +324,7 @@ def reset_admin_password_from_env_once() -> None:
         return
     if not reset_password or len(reset_password) < 16 or not reset_id or len(reset_id) > 64:
         raise RuntimeError("Admin password reset requires a password of at least 16 characters and a reset ID")
-    detail_json = json.dumps({"reset_id": reset_id}, separators=(",", ":"))
+    detail_json = json.dumps({"reset_id": reset_id}, ensure_ascii=False)
     with db() as c:
         admin = c.execute(
             "SELECT * FROM users WHERE username=? AND role='admin' AND active=1",
