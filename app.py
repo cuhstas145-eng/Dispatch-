@@ -257,6 +257,31 @@ def init_db() -> None:
 init_db()
 
 
+def log_storage_diagnostics() -> None:
+    """Log safe storage identity and row counts for deployment verification."""
+    backend = "postgres" if USE_POSTGRES else "sqlite"
+    identity = ""
+    if USE_POSTGRES:
+        parsed = __import__("urllib.parse", fromlist=["urlsplit"]).urlsplit(DATABASE_URL)
+        identity = f" host={parsed.hostname or 'unknown'} database={parsed.path.lstrip('/') or 'unknown'}"
+    else:
+        try:
+            identity = f" file={DB_PATH} bytes={DB_PATH.stat().st_size if DB_PATH.exists() else 0}"
+        except OSError:
+            identity = f" file={DB_PATH} bytes=unavailable"
+    try:
+        with db() as c:
+            counts = {}
+            for table in ("users", "workspace_state", "documents", "accessorial_documents", "audit_log"):
+                counts[table] = int(c.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+        print(f"CargoSync storage backend={backend}{identity} rows={json.dumps(counts, sort_keys=True)}", flush=True)
+    except Exception as exc:
+        print(f"CargoSync storage diagnostic failed backend={backend}{identity} error={type(exc).__name__}: {exc}", flush=True)
+
+
+log_storage_diagnostics()
+
+
 def audit(c: sqlite3.Connection, user: sqlite3.Row | dict | None, action: str,
           target_type: str | None = None, target_id: str | None = None,
           detail: dict | None = None) -> None:
