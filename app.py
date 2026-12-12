@@ -520,7 +520,16 @@ def fmcsa_mc_lookup(mc_number: str, user: sqlite3.Row = Depends(get_current_user
 
 @app.get("/health")
 def health():
-    return {"ok": True, "service": "cargosync", "time": iso()}
+    # Expose non-secret storage diagnostics so Render health checks also verify
+    # the configured database, not merely that the ASGI process is alive.
+    backend = "postgres" if USE_POSTGRES else "sqlite"
+    try:
+        with db() as c:
+            c.execute("SELECT 1").fetchone()
+    except Exception as exc:
+        print(f"CargoSync database health check failed ({backend}): {type(exc).__name__}: {exc}", flush=True)
+        raise HTTPException(status_code=503, detail="Database unavailable")
+    return {"ok": True, "service": "cargosync", "database": backend, "time": iso()}
 
 
 @app.get("/", response_class=HTMLResponse)
