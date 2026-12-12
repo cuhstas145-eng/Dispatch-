@@ -1993,9 +1993,6 @@ def bootstrap_additional_admin_from_env() -> None:
     with db() as c:
         if c.execute("SELECT 1 FROM users WHERE username=? COLLATE NOCASE", (username,)).fetchone():
             return
-        if not password and username == "stas" and os.getenv("CARGOSYNC_BOOTSTRAP_EXTRA_ADMIN_GENERATE_ONCE") == "1":
-            password = secrets.token_urlsafe(24)
-            print(f"CARGOSYNC_ONE_TIME_ADMIN username={username} temporary_password={password}", flush=True)
         if not password:
             return
         if len(password) < 12:
