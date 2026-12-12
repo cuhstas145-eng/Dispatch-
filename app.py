@@ -64,7 +64,12 @@ def iso(dt: datetime | None = None) -> str:
 
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
-USE_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
+REQUIRE_POSTGRES = os.getenv("CARGOSYNC_REQUIRE_POSTGRES", "").strip().lower() in {"1", "true", "yes"}
+if DATABASE_URL and not DATABASE_URL.startswith(("postgres://", "postgresql://")):
+    raise RuntimeError("DATABASE_URL must be a PostgreSQL connection URL")
+if REQUIRE_POSTGRES and not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL is required; refusing to fall back to temporary SQLite storage")
+USE_POSTGRES = bool(DATABASE_URL)
 
 
 class PostgresConnection:
@@ -273,7 +278,7 @@ def log_storage_diagnostics() -> None:
         with db() as c:
             counts = {}
             for table in ("users", "workspace_state", "documents", "accessorial_documents", "audit_log"):
-                counts[table] = int(c.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+                counts[table] = int(c.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"])
         print(f"CargoSync storage backend={backend}{identity} rows={json.dumps(counts, sort_keys=True)}", flush=True)
     except Exception as exc:
         print(f"CargoSync storage diagnostic failed backend={backend}{identity} error={type(exc).__name__}: {exc}", flush=True)
@@ -1736,6 +1741,7 @@ def bootstrap_additional_admin_from_env() -> None:
 
 
 bootstrap_additional_admin_from_env()
+log_storage_diagnostics()  # final counts, after roster and admin bootstraps
 
 
 if __name__ == "__main__":
