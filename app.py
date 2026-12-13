@@ -697,6 +697,14 @@ def _samsara_get_all(path: str, params: dict[str, Any] | None = None) -> list[di
     return rows
 
 
+def _samsara_stat_value(value: Any) -> Any:
+    if isinstance(value, list):
+        value = value[-1] if value else None
+    if isinstance(value, dict):
+        return value.get("value")
+    return value
+
+
 def _samsara_fetch_fleet(force_refresh: bool = False) -> list[dict[str, Any]]:
     now = time.monotonic()
     cached = _SAMSARA_FLEET_CACHE.get("vehicles") or []
@@ -704,7 +712,10 @@ def _samsara_fetch_fleet(force_refresh: bool = False) -> list[dict[str, Any]]:
         return cached
 
     raw_vehicles = _samsara_get_all("/fleet/vehicles")
-    raw_stats = _samsara_get_all("/fleet/vehicles/stats", {"types": "gps"})
+    raw_stats = _samsara_get_all(
+        "/fleet/vehicles/stats",
+        {"types": "gps,fuelPercents,obdOdometerMeters,engineStates"},
+    )
     stats_by_id = {
         str(item.get("id")): item
         for item in raw_stats
@@ -723,6 +734,11 @@ def _samsara_fetch_fleet(force_refresh: bool = False) -> list[dict[str, Any]]:
         if not isinstance(gps, dict):
             gps = None
         external_ids = item.get("externalIds") if isinstance(item.get("externalIds"), dict) else {}
+        odometer_meters = _samsara_stat_value(
+            stat.get("obdOdometerMeters") or stat.get("odometerMeters")
+        )
+        fuel_percent = _samsara_stat_value(stat.get("fuelPercents"))
+        engine_state = _samsara_stat_value(stat.get("engineStates"))
         vehicles.append({
             "id": vehicle_id,
             "name": str(item.get("name") or ("Vehicle " + vehicle_id)),
@@ -732,6 +748,9 @@ def _samsara_fetch_fleet(force_refresh: bool = False) -> list[dict[str, Any]]:
             "model": str(item.get("model") or ""),
             "year": item.get("year"),
             "gps": gps,
+            "fuelPercent": fuel_percent,
+            "odometerMiles": round(float(odometer_meters) / 1609.344, 1) if odometer_meters not in (None, "") else None,
+            "engineState": str(engine_state or ""),
         })
 
     _SAMSARA_FLEET_CACHE["vehicles"] = vehicles
@@ -740,17 +759,27 @@ def _samsara_fetch_fleet(force_refresh: bool = False) -> list[dict[str, Any]]:
 
 
 @app.get("/api/samsara/fleet")
-def samsara_fleet(user: sqlite3.Row = Depends(get_current_user)):
+def samsara_fleet(
+    refresh: bool = False,
+    user: sqlite3.Row = Depends(get_current_user),
+):
     role = effective_role(user)
     if role not in {"admin", "dispatcher"}:
         raise HTTPException(status_code=403, detail="Samsara fleet data is available only to administrators and dispatchers.")
 
-    vehicles = _samsara_fetch_fleet()
+    vehicles = _samsara_fetch_fleet(force_refresh=refresh)
     with db() as c:
         drivers, _ = read_state(c, "cargosync_drivers_v1")
+        loads, _ = read_state(c, "cargosync_schedule_v2")
         mapping_rows = c.execute(
             "SELECT truck_number,vehicle_id,updated_at,updated_by FROM samsara_vehicle_mappings ORDER BY truck_number"
         ).fetchall()
+
+    driver_by_truck = {
+        str(driver.get("truck") or "").strip(): driver
+        for driver in drivers
+        if isinstance(driver, dict) and str(driver.get("truck") or "").strip()
+    }
     mappings = [
         {
             "truckNumber": str(row["truck_number"]),
@@ -762,24 +791,63 @@ def samsara_fleet(user: sqlite3.Row = Depends(get_current_user)):
     ]
     trucks = [
         {
-            "truckNumber": str(driver.get("truck") or "").strip(),
+            "truckNumber": truck_number,
             "driverName": str(driver.get("name") or ""),
+            "driverStatus": str(driver.get("status") or ""),
+            "trailerNumber": str(driver.get("trailerNumber") or ""),
             "dispatcherId": driver.get("dispatcherId"),
         }
-        for driver in drivers
-        if isinstance(driver, dict) and str(driver.get("truck") or "").strip()
+        for truck_number, driver in driver_by_truck.items()
     ]
 
     if role == "dispatcher":
-        assigned_trucks = {truck["truckNumber"] for truck in trucks if truck.get("dispatcherId") == user["id"]}
+        assigned_trucks = {
+            truck["truckNumber"] for truck in trucks
+            if truck.get("dispatcherId") == user["id"]
+        }
         mappings = [mapping for mapping in mappings if mapping["truckNumber"] in assigned_trucks]
         allowed_vehicle_ids = {mapping["vehicleId"] for mapping in mappings}
         vehicles = [vehicle for vehicle in vehicles if vehicle["id"] in allowed_vehicle_ids]
         trucks = [truck for truck in trucks if truck["truckNumber"] in assigned_trucks]
+    else:
+        assigned_trucks = set(driver_by_truck.keys())
 
     mapping_by_vehicle = {mapping["vehicleId"]: mapping["truckNumber"] for mapping in mappings}
+
+    active_loads = []
+    loads_by_truck: dict[str, list[dict[str, Any]]] = {}
+    for load in loads if isinstance(loads, list) else []:
+        if not isinstance(load, dict):
+            continue
+        status = str(load.get("status") or "").strip().lower()
+        if status not in {"booked", "transit", "protransport"}:
+            continue
+        truck_number = str(load.get("truck") or "").strip()
+        if not truck_number or (role == "dispatcher" and truck_number not in assigned_trucks):
+            continue
+        driver = driver_by_truck.get(truck_number, {})
+        load_summary = {
+            "id": str(load.get("id") or ""),
+            "number": str(load.get("number") or load.get("loadNumber") or load.get("id") or "Load"),
+            "truckNumber": truck_number,
+            "driverName": str(load.get("driver") or driver.get("name") or ""),
+            "pickup": str(load.get("pickup") or load.get("pu") or ""),
+            "delivery": str(load.get("delivery") or load.get("del") or ""),
+            "pickupDate": str(load.get("puDate") or load.get("pickupDate") or load.get("date") or ""),
+            "status": status,
+            "broker": str(load.get("broker") or ""),
+            "rate": load.get("rate"),
+        }
+        active_loads.append(load_summary)
+        loads_by_truck.setdefault(truck_number, []).append(load_summary)
+
     for vehicle in vehicles:
-        vehicle["truckNumber"] = mapping_by_vehicle.get(vehicle["id"], "")
+        truck_number = mapping_by_vehicle.get(vehicle["id"], "")
+        driver = driver_by_truck.get(truck_number, {})
+        vehicle["truckNumber"] = truck_number
+        vehicle["driverName"] = str(driver.get("name") or "")
+        vehicle["trailerNumber"] = str(driver.get("trailerNumber") or "")
+        vehicle["currentLoad"] = (loads_by_truck.get(truck_number) or [None])[0]
 
     return {
         "connected": True,
@@ -787,6 +855,7 @@ def samsara_fleet(user: sqlite3.Row = Depends(get_current_user)):
         "vehicles": vehicles,
         "trucks": trucks,
         "mappings": mappings,
+        "activeLoads": active_loads,
         "fetchedAt": iso(),
         "readOnly": True,
     }
