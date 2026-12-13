@@ -305,7 +305,7 @@ body.load-modal-open #routeMap .leaflet-marker-pane{display:none!important}
 /* Compact load bars horizontally: preserve lane height and leave side space. */
 .driver-row{min-height:84px}
 .driver-row>.load-bar{
- width:56%!important;min-width:0!important;height:calc(100% - 10px)!important;
+ width:76%!important;min-width:0!important;height:calc(100% - 10px)!important;
  min-height:70px!important;max-height:none!important;
  justify-self:center!important;align-self:center!important;
  margin:2px!important;padding:8px!important;gap:4px!important
@@ -1273,6 +1273,27 @@ body.cargo-mode-schedule .schedule-scroll::-webkit-scrollbar{height:12px}
 body.cargo-mode-schedule .schedule-scroll::-webkit-scrollbar-track{background:#0a1723;border-radius:8px}
 body.cargo-mode-schedule .schedule-scroll::-webkit-scrollbar-thumb{background:#55748b;border:3px solid #0a1723;border-radius:8px}
 body.cargo-mode-schedule .schedule-grid{width:100%;min-width:1040px}
+
+/* Reliable horizontal schedule scrolling on touch devices and wider load cards. */
+@media(max-width:850px){
+ body.cargo-mode-schedule #scheduleShell{overflow:visible!important;min-width:0!important}
+ body.cargo-mode-schedule .schedule-main{overflow:visible!important;min-width:0!important}
+ body.cargo-mode-schedule .schedule-scroll{
+  display:block!important;position:relative;width:100%!important;min-width:0!important;max-width:100%!important;
+  overflow-x:scroll!important;overflow-y:hidden!important;
+  -webkit-overflow-scrolling:touch!important;touch-action:pan-x pan-y!important;
+  overscroll-behavior-x:contain;scrollbar-gutter:auto;
+ }
+ body.cargo-mode-schedule .schedule-grid{display:block!important;width:max-content!important;min-width:1068px!important}
+ body.cargo-mode-schedule .schedule-head,
+ body.cargo-mode-schedule .driver-row{width:1068px!important;min-width:1068px!important;grid-template-columns:172px repeat(14,64px)!important}
+ body.cargo-mode-schedule #driverRows{width:1068px!important;min-width:1068px!important;touch-action:pan-x pan-y!important}
+ body.cargo-mode-schedule .day-cell,
+ body.cargo-mode-schedule .load-bar{touch-action:pan-x pan-y!important}
+}
+@media(min-width:851px){
+ body.cargo-mode-schedule .schedule-scroll{overflow-x:auto!important;overflow-y:hidden!important;touch-action:pan-x pan-y}
+}
 </style>
 <script id="cargoScheduleSideNavigation">
 document.querySelectorAll('[data-side-view]').forEach(button=>button.addEventListener('click',()=>{
