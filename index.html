@@ -1294,6 +1294,29 @@ body.cargo-mode-schedule .schedule-grid{width:100%;min-width:1040px}
 @media(min-width:851px){
  body.cargo-mode-schedule .schedule-scroll{overflow-x:auto!important;overflow-y:hidden!important;touch-action:pan-x pan-y}
 }
+
+/* Restore normal document/page scrolling; only the schedule grid scrolls sideways. */
+html{height:auto!important;min-height:100%;overflow-y:auto!important;overflow-x:hidden!important}
+body.cargo-mode-schedule{
+ height:auto!important;min-height:100vh!important;max-height:none!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ position:relative!important;touch-action:pan-y!important;
+}
+body.cargo-mode-schedule #scheduleShell{
+ height:auto!important;min-height:calc(100vh - 74px)!important;max-height:none!important;
+ overflow:visible!important;
+}
+body.cargo-mode-schedule .schedule-main{
+ height:auto!important;max-height:none!important;overflow:visible!important;
+}
+body.cargo-mode-schedule .schedule-scroll{
+ max-height:none!important;overscroll-behavior-y:auto!important;
+ touch-action:pan-x pan-y!important;
+}
+@media(max-width:850px){
+ body.cargo-mode-schedule #workspaceNav{position:relative!important;top:auto!important}
+ body.cargo-mode-schedule .schedule-sidebar{position:relative!important;top:auto!important;height:auto!important;max-height:none!important}
+}
 </style>
 <script id="cargoScheduleSideNavigation">
 document.querySelectorAll('[data-side-view]').forEach(button=>button.addEventListener('click',()=>{
