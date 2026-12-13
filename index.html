@@ -513,7 +513,7 @@ async function liveMiniRoute(pu,del){
   readModalExtraStops('drop').forEach((x,i)=>stops.push({kind:'delivery',label:'Drop '+(i+1),address:x.address}));
   stops.push({kind:'delivery',label:'DEL',address:del});
   const points=[];
-  for(const stop of stops){points.push({...await geo(stop.address),kind:stop.kind,label:stop.label});if(seq!==miniSeq)return}
+  for(const stop of stops){points.push({...await geo(stop.address),kind:stop.kind,label:stop.label,address:stop.address});if(seq!==miniSeq)return}
   const coords=points.map(p=>p.lon+','+p.lat).join(';');
   const urls=['https://router.project-osrm.org/route/v1/driving/'+coords+'?overview=full&geometries=geojson&steps=false','https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coords+'?overview=full&geometries=geojson&steps=false'];
   let route=null,lastError=null;
@@ -524,7 +524,7 @@ async function liveMiniRoute(pu,del){
   }catch(err){lastError=err}finally{clearTimeout(timer)}}
   if(seq!==miniSeq)return;if(!route)throw lastError||Error('Route service unavailable');
   const routeMiles=Number(route.distance)/1609.344,routeRate=Number($('slRate').value||0);
-  const routeKey=JSON.stringify(points.map(p=>[p.label,p.address||p.name]));
+  const routeKey=JSON.stringify(points.map(p=>({label:p.label,address:p.address})));
   miniRouteSnapshot={pu:String(pu).trim().toLowerCase(),del:String(del).trim().toLowerCase(),stops:routeKey,miles:Number(routeMiles.toFixed(1))};
   $('miniRPM').textContent=routeRate>0&&routeMiles>0?'$'+(routeRate/routeMiles).toFixed(2)+' / mi*':'— / mi';
   if(!window.L){$('miniRouteCaption').textContent='Road route calculated, but the map library is unavailable.';return}
