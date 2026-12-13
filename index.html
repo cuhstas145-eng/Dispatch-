@@ -305,10 +305,10 @@ body.load-modal-open #routeMap .leaflet-marker-pane{display:none!important}
 /* Compact load bars horizontally: preserve lane height and leave side space. */
 .driver-row{min-height:84px}
 .driver-row>.load-bar{
- width:50%!important;min-width:0!important;height:calc(100% - 10px)!important;
+ width:56%!important;min-width:0!important;height:calc(100% - 10px)!important;
  min-height:70px!important;max-height:none!important;
  justify-self:center!important;align-self:center!important;
- margin:5px!important;padding:8px!important;gap:4px!important
+ margin:2px!important;padding:8px!important;gap:4px!important
 }
 .driver-row>.load-bar strong{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .driver-row>.load-bar span{font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -669,7 +669,22 @@ $('modalDelete').addEventListener('click',async()=>{if(!editId||!mayEdit()||wind
 async function openSavedDoc(type){if(!editId){alert('Save the load before opening its document.');return}try{const doc=await getDoc(editId,type);if(!doc){alert('This file is not stored in this browser. Attach it again to save it.');return}const url=URL.createObjectURL(doc.blob);const w=window.open(url,'_blank');if(!w){const a=document.createElement('a');a.href=url;a.download=doc.name||`${type}-document`;a.click()}setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(err){alert('Could not open document: '+(err.message||'storage unavailable'))}}
 $('viewRateDocument').addEventListener('click',()=>openSavedDoc('rate'));$('viewPodDocument').addEventListener('click',()=>openSavedDoc('pod'));
 $('driverRows').addEventListener('click',e=>{let b=e.target.closest('[data-edit]');if(!b)return;let l=loads.find(x=>x.id===b.dataset.edit);if(l)openModal(l)});
-$('driverRows').addEventListener('pointerdown',e=>{if(!mayEdit())return;if(e.target.closest('[data-edit]'))return;let c=e.target.closest('.day-cell');if(!c)return;const cu=window.CargoSyncAuth?.currentUser;if(cu?.role==='dispatcher'&&!drivers.some(d=>d.name===c.dataset.driver&&String(d.truck)===String(c.dataset.truck)&&d.dispatcherId===cu.id))return;drag={driver:c.dataset.driver,driverId:c.dataset.driverId,dispatcherId:c.dataset.dispatcherId,truck:c.dataset.truck,start:c.dataset.date,end:c.dataset.date,origin:c};c.classList.add('drop-target');e.preventDefault()});$('driverRows').addEventListener('pointerover',e=>{if(!drag)return;let c=e.target.closest('.day-cell');if(!c){c=document.elementsFromPoint(e.clientX,e.clientY).find(el=>el.classList?.contains('day-cell'))}if(!c||c.dataset.driver!==drag.driver)return;drag.end=c.dataset.date;document.querySelectorAll('.day-cell.drop-target').forEach(x=>x.classList.remove('drop-target'));let a=drag.start<drag.end?drag.start:drag.end,b=drag.start>drag.end?drag.start:drag.end;document.querySelectorAll(`.day-cell[data-driver="${CSS.escape(drag.driver)}"]`).forEach(x=>{if(x.dataset.date>=a&&x.dataset.date<=b)x.classList.add('drop-target')})});window.addEventListener('pointerup',()=>{if(!drag)return;let d=drag;document.querySelectorAll('.day-cell.drop-target').forEach(x=>x.classList.remove('drop-target'));drag=null;const a=d.start<d.end?d.start:d.end,b=d.start>d.end?d.start:d.end;openModal({driver:d.driver,driverId:d.driverId,dispatcherId:d.dispatcherId,truck:d.truck,puDate:a,delDate:b})});
+$('driverRows').addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch')return;
+ if(!mayEdit()||e.target.closest('[data-edit]'))return;
+ const c=e.target.closest('.day-cell');if(!c)return;
+ const cu=window.CargoSyncAuth?.currentUser;
+ if(cu?.role==='dispatcher'&&!drivers.some(d=>d.name===c.dataset.driver&&String(d.truck)===String(c.dataset.truck)&&d.dispatcherId===cu.id))return;
+ drag={driver:c.dataset.driver,driverId:c.dataset.driverId,dispatcherId:c.dataset.dispatcherId,truck:c.dataset.truck,start:c.dataset.date,end:c.dataset.date,origin:c};
+ c.classList.add('drop-target');e.preventDefault()
+});
+$('driverRows').addEventListener('click',e=>{
+ if(!window.matchMedia('(pointer: coarse)').matches||!mayEdit()||e.target.closest('[data-edit]'))return;
+ const c=e.target.closest('.day-cell');if(!c)return;
+ const cu=window.CargoSyncAuth?.currentUser;
+ if(cu?.role==='dispatcher'&&!drivers.some(d=>d.name===c.dataset.driver&&String(d.truck)===String(c.dataset.truck)&&d.dispatcherId===cu.id))return;
+ openModal({driver:c.dataset.driver,driverId:c.dataset.driverId,dispatcherId:c.dataset.dispatcherId,truck:c.dataset.truck,puDate:c.dataset.date,delDate:c.dataset.date})
+});$('driverRows').addEventListener('pointerover',e=>{if(!drag)return;let c=e.target.closest('.day-cell');if(!c){c=document.elementsFromPoint(e.clientX,e.clientY).find(el=>el.classList?.contains('day-cell'))}if(!c||c.dataset.driver!==drag.driver)return;drag.end=c.dataset.date;document.querySelectorAll('.day-cell.drop-target').forEach(x=>x.classList.remove('drop-target'));let a=drag.start<drag.end?drag.start:drag.end,b=drag.start>drag.end?drag.start:drag.end;document.querySelectorAll(`.day-cell[data-driver="${CSS.escape(drag.driver)}"]`).forEach(x=>{if(x.dataset.date>=a&&x.dataset.date<=b)x.classList.add('drop-target')})});window.addEventListener('pointerup',()=>{if(!drag)return;let d=drag;document.querySelectorAll('.day-cell.drop-target').forEach(x=>x.classList.remove('drop-target'));drag=null;const a=d.start<d.end?d.start:d.end,b=d.start>d.end?d.start:d.end;openModal({driver:d.driver,driverId:d.driverId,dispatcherId:d.dispatcherId,truck:d.truck,puDate:a,delDate:b})});
 $('openPlannerFromModal').addEventListener('click',()=>{const pu=$('slPU').value.trim(),del=$('slDEL').value.trim(),rate=$('slRate').value,extraRouteStops=[...readModalExtraStops('pu').map(stop=>({type:'Pickup',address:stop.address,time:stop.time,appointmentType:stop.appointmentType})),...readModalExtraStops('drop').map(stop=>({type:'Delivery',address:stop.address,time:stop.time,appointmentType:stop.appointmentType}))];if(!closeModal())return;if(pu)$('pickupLocation').value=pu;if(del)$('deliveryLocation').value=del;if(rate)$('rate').value=rate;if($('stopList')&&$('addStop')){$('stopList').innerHTML='';extraRouteStops.forEach(stop=>{$('addStop').click();const row=$('stopList').lastElementChild;if(!row)return;const type=row.querySelector('.stop-type'),address=row.querySelector('.stop-address');if(type){type.value=stop.type;type.dispatchEvent(new Event('change',{bubbles:true}))}if(address){address.value=stop.address;address.dispatchEvent(new Event('input',{bubbles:true}))}})}window.setCargoView?.('route');setTimeout(()=>{document.querySelector('#truckLocation').scrollIntoView({behavior:'smooth',block:'center'});$('routeState').textContent='PU, additional pickups, drops and Rate transferred from Schedule. Enter the truck’s current location, then calculate the route.';document.querySelector('#calculateRoute').focus({preventScroll:true});window.dispatchEvent(new Event('resize'))},250)});
 render();
 })();
