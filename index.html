@@ -491,7 +491,64 @@ window.CargoSyncInstallCityAutocomplete=installCityAutocomplete;
 ['slPU','slDEL','truckLocation','pickupLocation','deliveryLocation'].forEach(installCityAutocomplete);
 let miniMap=null,miniRouteLayer=null,miniMarkers=[],miniSeq=0,miniTimer=null,miniTileLayer=null,miniRenderer=null,miniOverlayObserver=null,miniRouteSnapshot=null;
 function cleanMiniRouteOverlays(){const root=$('miniRouteGraphic');if(!root)return;root.querySelectorAll('.leaflet-marker-pane>*:not(.mini-route-point-icon)').forEach(el=>el.remove());root.querySelectorAll('img:not(.leaflet-tile),svg image,[class*="flag" i],[alt*="Ukraine" i],[title*="Ukraine" i]').forEach(el=>el.remove())}
-async function liveMiniRoute(pu,del){const seq=++miniSeq;if(!pu||!del)return;try{const geo=async q=>{const key=String(q).trim().toLowerCase(),cache=window.CargoSyncCityGeoCache instanceof Map?window.CargoSyncCityGeoCache:null,cached=cache?.get(key);if(cached&&Number.isFinite(cached.lat)&&Number.isFinite(cached.lon))return {...cached};const urls=['https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=1&lang=en','https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q)];let last=null;for(const u of urls){try{const r=await fetch(u,{headers:{Accept:'application/json'}});if(!r.ok)throw Error('Geocoding service returned '+r.status);const data=await r.json();const p=u.includes('photon')?data.features?.[0]:data[0];if(!p)throw Error('Location not found: '+q);const coords=u.includes('photon')?p.geometry?.coordinates:null;const lat=Number(u.includes('photon')?coords?.[1]:p.lat),lon=Number(u.includes('photon')?coords?.[0]:p.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon))throw Error('Invalid coordinates');const props=p.properties||{};return {lat,lon,name:u.includes('photon')?[props.name,props.city,props.state].filter(Boolean).join(', ')||q:(p.display_name||q)}}catch(err){last=err}}throw last||Error('Geocoding unavailable')};const a=await geo(pu);if(seq!==miniSeq)return;const b=await geo(del);if(seq!==miniSeq)return;const coords=a.lon+','+a.lat+';'+b.lon+','+b.lat,urls=['https://router.project-osrm.org/route/v1/driving/'+coords+'?overview=full&geometries=geojson','https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coords+'?overview=full&geometries=geojson'];let route=null,lastError=null;for(const url of urls){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);try{const rr=await fetch(url,{signal:controller.signal,headers:{Accept:'application/json'}});if(!rr.ok)throw Error('Routing service returned '+rr.status);const rd=await rr.json();if(rd.code!=='Ok'||!rd.routes?.[0]?.geometry?.coordinates?.length)throw Error(rd.message||'No drivable route found');route=rd.routes[0];break}catch(err){lastError=err}finally{clearTimeout(timer)}}if(seq!==miniSeq)return;if(!route)throw lastError||Error('Route service unavailable');const routeMiles=Number(route.distance)/1609.344,routeRate=Number($('slRate').value||0);miniRouteSnapshot={pu:String(pu).trim().toLowerCase(),del:String(del).trim().toLowerCase(),miles:Number(routeMiles.toFixed(1))};$('miniRPM').textContent=routeRate>0&&routeMiles>0?'$'+(routeRate/routeMiles).toFixed(2)+' / mi*':'— / mi';if(!window.L){$('miniRouteCaption').textContent='Road route calculated, but the map library is unavailable.';return}if(!miniMap){const root=$('miniRouteGraphic');root.innerHTML='';miniRenderer=L.canvas({padding:.5});miniMap=L.map('miniRouteGraphic',{zoomControl:false,scrollWheelZoom:false,dragging:true,preferCanvas:true,renderer:miniRenderer}).setView([a.lat,a.lon],5);miniTileLayer=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(miniMap);if(window.MutationObserver&&!miniOverlayObserver){miniOverlayObserver=new MutationObserver(()=>cleanMiniRouteOverlays());miniOverlayObserver.observe(root,{childList:true,subtree:true})}}miniMarkers.forEach(m=>miniMap.removeLayer(m));miniMarkers=[];if(miniRouteLayer)miniMap.removeLayer(miniRouteLayer);const routeLatLngs=route.geometry.coordinates.map(c=>[c[1],c[0]]);miniRouteLayer=L.polyline(routeLatLngs,{renderer:miniRenderer,pane:'overlayPane',color:'#00d693',weight:8,opacity:1,lineCap:'round',lineJoin:'round',smoothFactor:1}).addTo(miniMap);const miniPoint=(kind,label,point)=>{const icon=L.divIcon({className:'mini-route-point-icon',html:'<span class="mini-route-point '+kind+'">'+label+'</span>',iconSize:[54,32],iconAnchor:[27,32]});return L.marker([point.lat,point.lon],{icon,title:label+' · '+point.name,keyboard:true}).addTo(miniMap).bindPopup('<b>'+label+'</b><br>'+esc(point.name))};miniMarkers.push(miniPoint('pickup','PU',a));miniMarkers.push(miniPoint('delivery','DEL',b));miniMap.eachLayer(layer=>{if(layer!==miniTileLayer&&layer!==miniRouteLayer&&layer!==miniRenderer&&!miniMarkers.includes(layer))miniMap.removeLayer(layer)});cleanMiniRouteOverlays();miniMap.fitBounds(miniRouteLayer.getBounds().pad(.18));[100,350,700].forEach(ms=>setTimeout(()=>{if(miniMap&&$('loadModal').classList.contains('open')){miniMap.invalidateSize({pan:false});cleanMiniRouteOverlays()}},ms));$('miniRouteCaption').textContent=`Road route · ${(route.distance/1609.344).toFixed(1)} mi · ${Math.round(route.duration/60)} min estimated driving. Final miles update in Route Planner.`}catch(err){if(seq===miniSeq){miniRouteSnapshot=null;$('miniRPM').textContent='— / mi';$('miniRouteCaption').textContent='Live route preview unavailable. Check city/state and connection, then use Calculate route in Route Planner.'}}}
+async function liveMiniRoute(pu,del){
+ const seq=++miniSeq;if(!pu||!del)return;
+ try{
+  const geo=async q=>{
+   const key=String(q).trim().toLowerCase(),cache=window.CargoSyncCityGeoCache instanceof Map?window.CargoSyncCityGeoCache:null,cached=cache?.get(key);
+   if(cached&&Number.isFinite(cached.lat)&&Number.isFinite(cached.lon))return {...cached};
+   const urls=['https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=1&lang=en','https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q)];
+   let last=null;
+   for(const u of urls){try{
+    const r=await fetch(u,{headers:{Accept:'application/json'}});if(!r.ok)throw Error('Geocoding service returned '+r.status);
+    const data=await r.json(),p=u.includes('photon')?data.features?.[0]:data[0];if(!p)throw Error('Location not found: '+q);
+    const coords=u.includes('photon')?p.geometry?.coordinates:null,lat=Number(u.includes('photon')?coords?.[1]:p.lat),lon=Number(u.includes('photon')?coords?.[0]:p.lon);
+    if(!Number.isFinite(lat)||!Number.isFinite(lon))throw Error('Invalid coordinates');
+    const props=p.properties||{};return {lat,lon,name:u.includes('photon')?[props.name,props.city,props.state].filter(Boolean).join(', ')||q:(p.display_name||q)};
+   }catch(err){last=err}}
+   throw last||Error('Geocoding unavailable')
+  };
+  const stops=[{kind:'pickup',label:'PU',address:pu}];
+  readModalExtraStops('pu').forEach((x,i)=>stops.push({kind:'pickup',label:'PU '+(i+2),address:x.address}));
+  readModalExtraStops('drop').forEach((x,i)=>stops.push({kind:'delivery',label:'Drop '+(i+1),address:x.address}));
+  stops.push({kind:'delivery',label:'DEL',address:del});
+  const points=[];
+  for(const stop of stops){points.push({...await geo(stop.address),kind:stop.kind,label:stop.label});if(seq!==miniSeq)return}
+  const coords=points.map(p=>p.lon+','+p.lat).join(';');
+  const urls=['https://router.project-osrm.org/route/v1/driving/'+coords+'?overview=full&geometries=geojson&steps=false','https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coords+'?overview=full&geometries=geojson&steps=false'];
+  let route=null,lastError=null;
+  for(const url of urls){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);try{
+   const rr=await fetch(url,{signal:controller.signal,headers:{Accept:'application/json'}});if(!rr.ok)throw Error('Routing service returned '+rr.status);
+   const rd=await rr.json();if(rd.code!=='Ok'||!rd.routes?.[0]?.geometry?.coordinates?.length)throw Error(rd.message||'No drivable route found');
+   route=rd.routes[0];break
+  }catch(err){lastError=err}finally{clearTimeout(timer)}}
+  if(seq!==miniSeq)return;if(!route)throw lastError||Error('Route service unavailable');
+  const routeMiles=Number(route.distance)/1609.344,routeRate=Number($('slRate').value||0);
+  const routeKey=JSON.stringify(points.map(p=>[p.label,p.address||p.name]));
+  miniRouteSnapshot={pu:String(pu).trim().toLowerCase(),del:String(del).trim().toLowerCase(),stops:routeKey,miles:Number(routeMiles.toFixed(1))};
+  $('miniRPM').textContent=routeRate>0&&routeMiles>0?'$'+(routeRate/routeMiles).toFixed(2)+' / mi*':'— / mi';
+  if(!window.L){$('miniRouteCaption').textContent='Road route calculated, but the map library is unavailable.';return}
+  if(!miniMap){
+   const root=$('miniRouteGraphic');root.innerHTML='';miniRenderer=L.canvas({padding:.5});
+   miniMap=L.map('miniRouteGraphic',{zoomControl:false,scrollWheelZoom:false,dragging:true,preferCanvas:true,renderer:miniRenderer}).setView([points[0].lat,points[0].lon],5);
+   miniTileLayer=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(miniMap);
+   if(window.MutationObserver&&!miniOverlayObserver){miniOverlayObserver=new MutationObserver(()=>cleanMiniRouteOverlays());miniOverlayObserver.observe(root,{childList:true,subtree:true})}
+  }
+  miniMarkers.forEach(m=>miniMap.removeLayer(m));miniMarkers=[];if(miniRouteLayer)miniMap.removeLayer(miniRouteLayer);
+  const routeLatLngs=route.geometry.coordinates.map(c=>[c[1],c[0]]);
+  miniRouteLayer=L.polyline(routeLatLngs,{renderer:miniRenderer,pane:'overlayPane',color:'#00d693',weight:8,opacity:1,lineCap:'round',lineJoin:'round',smoothFactor:1}).addTo(miniMap);
+  const miniPoint=(point,index)=>{
+   const label=point.label,kind=point.kind==='pickup'?'pickup':'delivery';
+   const icon=L.divIcon({className:'mini-route-point-icon',html:'<span class="mini-route-point '+kind+'">'+esc(label)+'</span>',iconSize:[66,32],iconAnchor:[33,32]});
+   return L.marker([point.lat,point.lon],{icon,title:label+' · '+point.name,keyboard:true}).addTo(miniMap).bindPopup('<b>'+esc(label)+'</b><br>'+esc(point.name));
+  };
+  points.forEach((p,i)=>miniMarkers.push(miniPoint(p,i)));
+  miniMap.eachLayer(layer=>{if(layer!==miniTileLayer&&layer!==miniRouteLayer&&layer!==miniRenderer&&!miniMarkers.includes(layer))miniMap.removeLayer(layer)});
+  cleanMiniRouteOverlays();miniMap.fitBounds(miniRouteLayer.getBounds().pad(.18));
+  [100,350,700].forEach(ms=>setTimeout(()=>{if(miniMap&&$('loadModal').classList.contains('open')){miniMap.invalidateSize({pan:false});cleanMiniRouteOverlays()}},ms));
+  $('miniRouteCaption').textContent='Road route · '+routeMiles.toFixed(1)+' mi · '+Math.round(route.duration/60)+' min estimated driving · '+points.length+' stops. Final miles update in Route Planner.';
+ }catch(err){if(seq===miniSeq){miniRouteSnapshot=null;$('miniRPM').textContent='— / mi';$('miniRouteCaption').textContent='Live route preview unavailable. Check every stop address and connection, then use Calculate route in Route Planner.'}}
+}
 
 let modalExtraStopCounter=0;
 const MODAL_EXTRA_STOP_LIMIT=10;
