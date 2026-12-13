@@ -423,36 +423,114 @@ body.load-modal-open #routeMap .leaflet-marker-pane{display:none!important}
  <div id="financeContent"><div class="finance-loading">Loading financial summary…</div></div>
 </section>
 
-<section id="samsaraView" class="admin-page" aria-label="Samsara fleet" style="display:none">
- <div class="admin-header">
-  <div><div class="admin-kicker">LIVE TELEMATICS · READ ONLY</div><div class="admin-title">Samsara Fleet</div><div class="admin-desc">Live vehicle locations and speed from Samsara. Link each CargoSync truck to its corresponding Samsara vehicle; existing dispatch records remain unchanged.</div></div>
-  <div class="admin-toolbar"><span class="team-chip" id="samsaraConnection">Checking connection…</span><button type="button" class="secondary" id="samsaraRefresh">↻ Refresh fleet</button></div>
+<section id="samsaraView" class="samsara-dashboard" aria-label="Samsara fleet dashboard" style="display:none">
+ <div class="samsara-shell">
+  <aside class="samsara-sidebar">
+   <div class="samsara-brand"><span class="samsara-brand-mark">CS</span><span class="samsara-brand-name">CARGO<span>SYNC</span><small>DISPATCH PLATFORM</small></span></div>
+   <div class="samsara-side-label">NAVIGATION</div>
+   <nav class="samsara-side-nav" aria-label="Fleet navigation">
+    <button class="samsara-side-item active" type="button" data-samsara-nav="map"><span class="samsara-side-icon">⌖</span><span>LIVE MAP</span><span class="samsara-side-arrow">›</span></button>
+    <button class="samsara-side-item" type="button" data-samsara-nav="tours"><span class="samsara-side-icon">◉</span><span>TOURS</span></button>
+    <button class="samsara-side-item" type="button" data-samsara-nav="vehicles"><span class="samsara-side-icon">▰</span><span>VEHICLES</span></button>
+    <button class="samsara-side-item" type="button" data-samsara-nav="drivers"><span class="samsara-side-icon">♙</span><span>DRIVERS</span></button>
+    <button class="samsara-side-item" type="button" data-samsara-nav="dispatch"><span class="samsara-side-icon">▤</span><span>DISPATCH</span></button>
+    <button class="samsara-side-item" type="button" data-samsara-nav="statistics"><span class="samsara-side-icon">▥</span><span>STATISTICS</span></button>
+    <button class="samsara-side-item" type="button" data-samsara-nav="settings"><span class="samsara-side-icon">⚙</span><span>SETTINGS</span></button>
+   </nav>
+   <div class="samsara-sidebar-spacer"></div>
+   <div class="samsara-sidebar-status">
+    <span class="samsara-live-pulse"></span><div><b>FLEET CONNECTION</b><small id="samsaraSidebarStatus">Waiting for Samsara…</small></div>
+   </div>
+   <div class="samsara-sidebar-footer">CARGOSYNC DISPATCH <span>·</span> SAMSARA READ ONLY</div>
+  </aside>
+
+  <main class="samsara-main">
+   <header class="samsara-topbar">
+    <div class="samsara-page-title"><div class="samsara-eyebrow">FLEET MANAGEMENT / TELEMATICS</div><h1>LIVE FLEET MAP</h1><p>REAL-TIME OVERVIEW OF YOUR VEHICLES</p></div>
+    <div class="samsara-top-actions">
+     <div class="samsara-time-box"><span class="samsara-time-icon">◷</span><div><strong id="samsaraClock">--:--</strong><small id="samsaraDate">--</small></div></div>
+     <div class="samsara-status-box"><span class="samsara-status-dot" id="samsaraStatusDot"></span><div><small>SERVER STATUS</small><strong id="samsaraConnection">CONNECTING</strong></div></div>
+     <button type="button" class="samsara-refresh-button" id="samsaraRefresh" title="Refresh fleet data">↻ <span>REFRESH</span></button>
+    </div>
+   </header>
+
+   <section class="samsara-map-section" id="samsaraMapSection">
+    <div class="samsara-map-heading"><div><span class="samsara-section-kicker">FLEET OVERVIEW</span><h2>Vehicle locations</h2><p id="samsaraMapSubtitle">Connecting to Samsara telemetry…</p></div>
+     <div class="samsara-map-controls"><label class="samsara-search"><span>⌕</span><input id="samsaraSearch" type="search" placeholder="Search truck, driver, VIN or city"></label><select id="samsaraStatusFilter" aria-label="Filter vehicle status"><option value="all">All vehicles</option><option value="moving">Moving</option><option value="loaded">In transit</option><option value="scheduled">Scheduled</option><option value="stopped">Stopped / stale</option></select><button type="button" id="samsaraFitFleet" class="samsara-fit-button" title="Fit all vehicles">⛶</button></div>
+    </div>
+    <div class="samsara-map-wrap">
+     <div id="samsaraMap" role="application" aria-label="Live map of Samsara vehicles"></div>
+     <div id="samsaraMapMessage" class="samsara-map-message">Loading live vehicle positions…</div>
+     <div class="samsara-map-legend">
+      <b>VEHICLE STATUS</b>
+      <span><i class="samsara-legend-dot moving"></i> Moving</span>
+      <span><i class="samsara-legend-dot loaded"></i> In transit</span>
+      <span><i class="samsara-legend-dot scheduled"></i> Scheduled</span>
+      <span><i class="samsara-legend-dot stopped"></i> Stopped</span>
+     </div>
+     <div class="samsara-map-attribution">LIVE POSITION DATA · SAMSARA</div>
+    </div>
+   </section>
+
+   <section class="samsara-dashboard-grid" id="samsaraStatistics">
+    <article class="samsara-info-card samsara-live-card">
+     <div class="samsara-card-title"><span class="samsara-card-icon orange">⌁</span><b>LIVE STATISTICS</b><span class="samsara-card-live">LIVE</span></div>
+     <div class="samsara-big-number" id="samsaraVehicleCount">—</div><div class="samsara-card-caption">VEHICLES IN FLEET</div>
+     <div class="samsara-mini-stats"><div><i class="samsara-legend-dot moving"></i><span>Moving</span><b id="samsaraMovingCount">—</b></div><div><i class="samsara-legend-dot stopped"></i><span>Stopped / stale</span><b id="samsaraStoppedCount">—</b></div><div><i class="samsara-legend-dot loaded"></i><span>In transit</span><b id="samsaraLoadedCount">—</b></div></div>
+    </article>
+    <article class="samsara-info-card">
+     <div class="samsara-card-title"><span class="samsara-card-icon orange">◎</span><b>ACTIVE TOURS</b></div>
+     <div class="samsara-big-number" id="samsaraActiveLoads">—</div><div class="samsara-card-caption">ACTIVE CARGOSYNC LOADS</div>
+     <div class="samsara-card-foot"><span>Booked</span><b id="samsaraBookedLoads">—</b><span>In transit</span><b id="samsaraTransitLoads">—</b></div>
+     <div class="samsara-card-note">From your existing Dispatch Schedule</div>
+    </article>
+    <article class="samsara-info-card">
+     <div class="samsara-card-title"><span class="samsara-card-icon orange">♜</span><b>TOP SPEEDS</b></div>
+     <div id="samsaraFastestList" class="samsara-compact-list"><div class="samsara-empty-line">Waiting for GPS data…</div></div>
+     <div class="samsara-card-note">Latest reported speed from Samsara</div>
+    </article>
+    <article class="samsara-info-card">
+     <div class="samsara-card-title"><span class="samsara-card-icon orange">◷</span><b>RECENT GPS UPDATES</b></div>
+     <div id="samsaraRecentList" class="samsara-compact-list"><div class="samsara-empty-line">Waiting for GPS data…</div></div>
+     <div class="samsara-card-note">Sorted by latest GPS timestamp</div>
+    </article>
+    <article class="samsara-info-card samsara-orders-card">
+     <div class="samsara-card-title"><span class="samsara-card-icon orange">▣</span><b>CURRENT LOADS</b></div>
+     <div id="samsaraCurrentLoads" class="samsara-load-list"><div class="samsara-empty-line">Loading CargoSync Schedule…</div></div>
+     <button type="button" class="samsara-link-button" data-samsara-nav="dispatch">OPEN DISPATCH SCHEDULE ↗</button>
+    </article>
+   </section>
+
+   <section class="samsara-bottom-metrics">
+    <div><span class="samsara-bottom-icon">▰</span><div><strong id="samsaraFooterVehicles">—</strong><small>VEHICLES</small></div></div>
+    <div><span class="samsara-bottom-icon">⌁</span><div><strong id="samsaraFooterMapped">—</strong><small>TRUCKS LINKED</small></div></div>
+    <div><span class="samsara-bottom-icon">◉</span><div><strong id="samsaraFooterMoving">—</strong><small>MOVING NOW</small></div></div>
+    <div><span class="samsara-bottom-icon">▤</span><div><strong id="samsaraFooterLoads">—</strong><small>ACTIVE LOADS</small></div></div>
+    <div><span class="samsara-bottom-brand">CARGOSYNC</span><small>FLEET VISIBILITY</small></div>
+   </section>
+
+   <section class="samsara-data-panel" id="samsaraFleetPanel">
+    <div class="samsara-panel-heading"><div><span class="samsara-section-kicker">TELEMATICS</span><h2>Fleet vehicles</h2><p>Live GPS, driver assignment and vehicle details.</p></div><span class="samsara-panel-count" id="samsaraVehicleTableCount">— VEHICLES</span></div>
+    <div class="samsara-table-wrap"><table class="samsara-table"><thead><tr><th>TRUCK / UNIT</th><th>DRIVER</th><th>STATUS</th><th>CURRENT LOCATION</th><th>SPEED</th><th>FUEL</th><th>LAST GPS</th></tr></thead><tbody id="samsaraVehicleRows"><tr><td colspan="7">Loading vehicles…</td></tr></tbody></table></div>
+   </section>
+
+   <section class="samsara-data-panel" id="samsaraDriversPanel">
+    <div class="samsara-panel-heading"><div><span class="samsara-section-kicker">CARGOSYNC ROSTER</span><h2>Driver assignments</h2><p>Drivers and trailer numbers from your current CargoSync roster.</p></div></div>
+    <div class="samsara-table-wrap"><table class="samsara-table"><thead><tr><th>TRUCK</th><th>DRIVER</th><th>TRAILER</th><th>SAMSARA VEHICLE</th><th>DRIVER STATUS</th></tr></thead><tbody id="samsaraDriverRows"><tr><td colspan="5">Loading driver assignments…</td></tr></tbody></table></div>
+   </section>
+
+   <section class="samsara-data-panel" id="samsaraMappingPanel">
+    <details class="samsara-mapping-details" id="samsaraMappingDetails">
+     <summary><span><b>TRUCK MAPPING</b><small>Link CargoSync Truck Numbers with Samsara vehicles</small></span><span class="samsara-mapping-summary-count" id="samsaraMappedCount">— LINKED</span></summary>
+     <div class="samsara-mapping-content"><p>Each Samsara vehicle can be linked to one CargoSync truck. Existing drivers and loads are not changed.</p>
+      <div class="samsara-table-wrap"><table class="samsara-table"><thead><tr><th>TRUCK NUMBER</th><th>DRIVER</th><th>SAMSARA VEHICLE</th><th>UNIT / PLATE</th></tr></thead><tbody id="samsaraMappingRows"><tr><td colspan="4">Loading mappings…</td></tr></tbody></table></div>
+      <div class="samsara-note" id="samsaraFleetNote">GPS data is read-only. CargoSync does not send vehicle commands to Samsara.</div>
+     </div>
+    </details>
+   </section>
+   <footer class="samsara-footer">CARGOSYNC DISPATCH <span>·</span> LIVE FLEET VISIBILITY <span>·</span> SAMSARA READ-ONLY INTEGRATION</footer>
+  </main>
  </div>
- <div class="admin-metrics" id="samsaraMetrics">
-  <div class="admin-metric"><strong id="samsaraVehicleCount">—</strong><span>Vehicles visible</span></div>
-  <div class="admin-metric"><strong id="samsaraMappedCount">—</strong><span>CargoSync trucks linked</span></div>
-  <div class="admin-metric"><strong id="samsaraUpdatedAt">—</strong><span>Last refreshed</span></div>
- </div>
- <div class="admin-card" id="samsaraMappingCard" style="margin-bottom:14px">
-  <h3>Truck mapping</h3><div class="admin-desc" style="margin-bottom:10px">Select the matching Samsara vehicle for each truck already in the CargoSync driver roster. A vehicle can be assigned to only one CargoSync truck.</div>
-  <div class="admin-table-wrap"><table class="admin-table" style="min-width:620px"><thead><tr><th>TRUCK</th><th>DRIVER</th><th>SAMSARA VEHICLE</th></tr></thead><tbody id="samsaraMappingRows"><tr><td colspan="3">Loading mappings…</td></tr></tbody></table></div>
- </div>
- <div class="admin-card">
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h3 style="margin:0">Live vehicle locations</h3><input id="samsaraSearch" placeholder="Search truck, vehicle, plate, VIN or location" style="max-width:330px"></div>
-  <div class="admin-table-wrap" style="margin-top:12px"><table class="admin-table" style="min-width:850px"><thead><tr><th>TRUCK</th><th>SAMSARA VEHICLE</th><th>PLATE / VIN</th><th>CURRENT LOCATION</th><th>SPEED</th><th>GPS TIME</th></tr></thead><tbody id="samsaraFleetRows"><tr><td colspan="6">Loading fleet data…</td></tr></tbody></table></div>
-  <div class="muted" id="samsaraFleetNote" style="margin-top:10px">GPS timestamps are supplied by Samsara. No vehicle commands or write operations are available in CargoSync.</div>
- </div>
- <style>
- #samsaraView .admin-card{margin-top:12px}
- #samsaraView .admin-table td{vertical-align:middle;line-height:1.45}
- #samsaraView .admin-table select{min-width:260px;max-width:100%;background:#09131c;color:#eaf5ff;border:1px solid #345064;border-radius:8px;padding:8px;font:inherit;font-size:11px}
- #samsaraView .samsara-location{max-width:320px;white-space:normal;overflow-wrap:anywhere;color:#d4e5f1}
- #samsaraView .samsara-muted{color:#8da3b5}
- #samsaraView .samsara-moving{color:#86efc0;font-weight:800}
- #samsaraView .samsara-stale{color:#f3c879;font-weight:800}
- #samsaraView .samsara-error{color:#ffb8b8}
- @media(max-width:650px){#samsaraView .admin-header{gap:8px}#samsaraView .admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
- </style>
 </section>
 
 <section id="adminView" class="admin-page" aria-label="Admin panel">
@@ -1265,112 +1343,411 @@ body.cargo-mode-schedule #scheduleShell{display:grid!important;grid-template-col
 .driver-row>.load-bar.booked:before{background:#f4c45f}
 .driver-row>.load-bar.protransport{border-color:#c39b34;background:linear-gradient(135deg,#4a3915,#2b2818);box-shadow:0 0 0 1px #f5c4512b,0 6px 18px #0004}
 .driver-row>.load-bar.protransport:before{background:#f5c451;width:4px}
-.driver-row>.load-bar.protransport strong{color:#fff2c3}
-.driver-row>.load-bar.protransport em{color:#ffdc70}
-.driver-row>.load-bar.load-bar-short{padding:7px 9px}
-.driver-row>.load-bar.load-bar-short strong{font-size:10px}
-.driver-row>.load-bar.load-bar-short span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9px}
-.driver-row>.load-bar.load-bar-short em{display:block!important;font-size:8px}
-.driver-row>.load-bar .notes-load-badge,.driver-row>.load-bar .tonu-load-badge{position:absolute;top:6px;right:7px;z-index:2}
-.notes-load-badge{display:grid;place-items:center;width:17px;height:17px;border-radius:6px;border:1px solid #765d28;background:#392f18;color:#f5d27d;font-size:11px;font-weight:950}
-.tonu-load-badge{display:inline-flex;align-items:center;min-height:17px;padding:0 5px;border-radius:5px;background:#5b3719;color:#ffdc94;font-size:8px;font-weight:950}
-.schedule-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding:10px 2px;color:#728ba0;font-size:10px}
-.schedule-foot b{color:#bcd0df}
-#scheduleShell .day-cell:focus-visible{outline:2px solid #61d9a0;outline-offset:-3px}
-#scheduleShell .driver-note-trigger{position:relative;z-index:5}
-#scheduleShell .driver-note-trigger .driver-note-popover{z-index:100}
-@media(max-width:1150px){
- body.cargo-mode-schedule .workspace-nav-left{min-width:190px}
- body.cargo-mode-schedule .workspace-nav-user{min-width:210px}
- .schedule-sidebar{width:190px}
- body.cargo-mode-schedule #scheduleShell{grid-template-columns:190px minmax(0,1fr)}
- .schedule-main{padding:18px 14px 24px}
- .schedule-top{align-items:flex-start}
-}
-@media(max-width:850px){
- body.cargo-mode-schedule #workspaceNav{padding:9px 12px;gap:9px}
- body.cargo-mode-schedule .workspace-nav-left{min-width:auto}
- body.cargo-mode-schedule .workspace-nav-user{min-width:0}
- .workspace-nav-user #navUserLabel{display:none}
- .schedule-sidebar{width:72px;padding:15px 6px}
- body.cargo-mode-schedule #scheduleShell{grid-template-columns:72px minmax(0,1fr)}
- .schedule-side-kicker,.side-label,.schedule-sidebar-bottom,.schedule-side-divider{display:none}
- .schedule-side-item{justify-content:center;padding:8px 5px}
- .schedule-side-item .side-icon{flex-basis:30px;width:30px;height:30px}
-}
-@media(max-width:600px){
- body.cargo-mode-schedule .workspace-nav-tabs{order:3;width:100%;flex:1}
- body.cargo-mode-schedule .workspace-tab{flex:1;padding:8px 5px!important;font-size:10px!important}
- body.cargo-mode-schedule .workspace-logout{font-size:10px!important;padding:6px 7px!important}
- .schedule-sidebar{display:none}
- body.cargo-mode-schedule #scheduleShell{grid-template-columns:minmax(0,1fr)}
- .schedule-main{padding:15px 9px 20px}
- .schedule-actions{justify-content:flex-start}
- .schedule-range-chip{order:-1}
- .schedule-grid{min-width:980px}
-}
-
-/* Keep the horizontal scroll area full-width and responsive to gestures across the schedule. */
-body.cargo-mode-schedule #scheduleShell{min-width:0;width:100%;max-width:100%}
-body.cargo-mode-schedule .schedule-main{min-width:0;overflow:visible}
-body.cargo-mode-schedule .schedule-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable;touch-action:pan-x pan-y;scrollbar-width:thin;scrollbar-color:#55748b #0a1723}
-body.cargo-mode-schedule .schedule-scroll::-webkit-scrollbar{height:12px}
-body.cargo-mode-schedule .schedule-scroll::-webkit-scrollbar-track{background:#0a1723;border-radius:8px}
-body.cargo-mode-schedule .schedule-scroll::-webkit-scrollbar-thumb{background:#55748b;border:3px solid #0a1723;border-radius:8px}
-body.cargo-mode-schedule .schedule-grid{width:100%;min-width:1040px}
-
-/* Reliable horizontal schedule scrolling on touch devices and wider load cards. */
-@media(max-width:850px){
- body.cargo-mode-schedule #scheduleShell{overflow:visible!important;min-width:0!important}
- body.cargo-mode-schedule .schedule-main{overflow:visible!important;min-width:0!important}
- body.cargo-mode-schedule .schedule-scroll{
-  display:block!important;position:relative;width:100%!important;min-width:0!important;max-width:100%!important;
-  overflow-x:scroll!important;overflow-y:hidden!important;
-  -webkit-overflow-scrolling:touch!important;touch-action:pan-x pan-y!important;
-  overscroll-behavior-x:contain;scrollbar-gutter:auto;
+.driver-row<style id="cargoSamsaraModeStyles">
+body.cargo-mode-samsara{background:#050c15!important;color:#eaf1f7!important;overflow-x:hidden}
+body.cargo-mode-samsara .wrap{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+body.cargo-mode-samsara .top,
+body.cargo-mode-samsara .intro,
+body.cargo-mode-samsara #workspaceNav,
+body.cargo-mode-samsara .route-tab-content,
+body.cargo-mode-samsara #routeStats,
+body.cargo-mode-samsara #scheduleShell,
+body.cargo-mode-samsara #adminView,
+body.cargo-mode-samsara #financeView,
+body.cargo-mode-samsara #mcCheckerPanel{display:none!important}
+body.cargo-mode-samsara #samsaraView{display:block!important;max-width:none!important;width:100%!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#050c15!important;overflow:visible!important}
+.samsara-shell{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh;background:#07111c;color:#eaf1f7;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.samsara-sidebar{position:sticky;top:0;display:flex;flex-direction:column;gap:0;height:100vh;min-height:700px;padding:24px 15px 18px;border-right:1px solid #1d2b3a;background:linear-gradient(180deg,#0a1420 0%,#08111b 72%,#050c14 100%);z-index:500}
+.samsara-brand{display:flex;align-items:center;gap:12px;padding:3px 7px 28px;border-bottom:1px solid #1b2a39}
+.samsara-brand-mark{display:grid;place-items:center;width:39px;height:39px;border-radius:11px;background:linear-gradient(135deg,#fa8735,#d85b17);color:#111a23;font-weight:950;font-size:14px;letter-spacing:-.08em}
+.samsara-brand-name{color:#f3f6f9;font-size:20px;font-weight:950;letter-spacing:-.07em;line-height:1.05}
+.samsara-brand-name span{color:#ef7624}.samsara-brand-name small{display:block;margin-top:5px;color:#8496a7;font-size:8px;font-weight:700;letter-spacing:.19em}
+.samsara-side-label{padding:22px 11px 10px;color:#687d91;font-size:9px;font-weight:900;letter-spacing:.18em}
+.samsara-side-nav{display:grid;gap:7px}
+.samsara-side-item{display:flex;align-items:center;gap:12px;width:100%;min-height:43px;padding:9px 11px;border:1px solid transparent;border-radius:9px;background:transparent;color:#aab9c7;text-align:left;font-size:11px;font-weight:750;letter-spacing:.035em;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.samsara-side-item:hover{background:#152638;color:#fff}
+.samsara-side-item.active{border-color:#6e431f;background:linear-gradient(90deg,#623717,#302418);color:#ff9b49}
+.samsara-side-icon{display:grid;place-items:center;width:20px;font-size:18px;color:#8499ac}
+.samsara-side-item.active .samsara-side-icon{color:#ff9742}
+.samsara-side-arrow{margin-left:auto;font-size:21px;line-height:1}
+.samsara-sidebar-spacer{flex:1}
+.samsara-sidebar-status{display:flex;align-items:center;gap:11px;margin:0 3px 16px;padding:12px 11px;border:1px solid #223649;border-radius:10px;background:#0d1b28}
+.samsara-sidebar-status b{display:block;color:#cbd9e4;font-size:9px;letter-spacing:.07em}
+.samsara-sidebar-status small{display:block;margin-top:4px;color:#8ba0b2;font-size:10px}
+.samsara-live-pulse,.samsara-status-dot{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#42cf83;box-shadow:0 0 13px #42cf836e}
+.samsara-sidebar-footer{padding:12px 5px 0;border-top:1px solid #1b2a39;color:#697f91;font-size:8px;font-weight:800;letter-spacing:.08em}
+.samsara-sidebar-footer span,.samsara-footer span{color:#e77a2b;margin:0 4px}
+.samsara-main{min-width:0;padding:18px 19px 0;background:radial-gradient(ellipse at 58% -28%,#14273a 0,transparent 52%),#07111c}
+.samsara-topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:83px;margin-bottom:15px;padding:0 7px}
+.samsara-eyebrow,.samsara-section-kicker{color:#ef8a3b;font-size:9px;font-weight:900;letter-spacing:.19em}
+.samsara-page-title h1{margin:2px 0 0;color:#f5f7fa;font-size:clamp(26px,3vw,43px);font-style:italic;font-weight:950;letter-spacing:-.045em;line-height:1.1}
+.samsara-page-title p{margin:4px 0 0;color:#9baebe;font-size:10px;font-weight:700;letter-spacing:.08em}
+.samsara-top-actions{display:flex;align-items:center;gap:17px}
+.samsara-time-box{display:flex;align-items:center;gap:9px;padding:7px 12px;border-right:1px solid #273747}
+.samsara-time-icon{color:#aebdcc;font-size:27px}
+.samsara-time-box strong{display:block;color:#f2f5f8;font-size:18px;line-height:1.1;font-variant-numeric:tabular-nums}
+.samsara-time-box small{display:block;margin-top:4px;color:#8ca0b1;font-size:9px}
+.samsara-status-box{display:flex;align-items:center;gap:9px;padding:7px 12px;border-right:1px solid #273747}
+.samsara-status-box small{display:block;color:#8397a8;font-size:8px;letter-spacing:.1em}
+.samsara-status-box strong{display:block;margin-top:3px;color:#61db8c;font-size:11px;letter-spacing:.05em}
+.samsara-status-dot.offline{background:#ee745d;box-shadow:0 0 13px #ee745d55}
+.samsara-refresh-button{height:36px;padding:0 12px;border:1px solid #2a4156;border-radius:8px;background:#102132;color:#eaf1f7;font-size:12px;font-weight:800;cursor:pointer}
+.samsara-refresh-button:hover{border-color:#e8873d;color:#ffad68}
+.samsara-map-section{margin:0 0 13px;padding:0;border:1px solid #1c2e40;border-radius:13px;background:#0a1725;box-shadow:0 12px 25px #0002;overflow:hidden}
+.samsara-map-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-bottom:1px solid #203245;background:#0b1826}
+.samsara-map-heading h2,.samsara-panel-heading h2{margin:2px 0;color:#eaf1f7;font-size:15px;font-weight:850;letter-spacing:-.02em}
+.samsara-map-heading p,.samsara-panel-heading p{margin:2px 0 0;color:#8ca1b3;font-size:10px}
+.samsara-map-controls{display:flex;align-items:center;gap:7px}
+.samsara-search{display:flex;align-items:center;gap:7px;width:235px;height:33px;padding:0 9px;border:1px solid #263b50;border-radius:8px;background:#071321;color:#9eb0c0}
+.samsara-search span{font-size:17px}
+.samsara-search input{width:100%;min-width:0;border:0!important;outline:none!important;background:transparent!important;box-shadow:none!important;color:#edf5fb!important;font-size:10px!important}
+.samsara-search input::placeholder{color:#71869a}
+.samsara-map-controls select{height:33px;max-width:137px;padding:0 8px;border:1px solid #263b50;border-radius:8px;background:#071321;color:#dce8f1;font-size:10px}
+.samsara-fit-button{height:33px;width:36px;border:1px solid #263b50;border-radius:8px;background:#102235;color:#e7f1f8;font-size:18px;cursor:pointer}
+.samsara-map-wrap{position:relative;height:clamp(370px,53vh,585px);min-height:370px;background:#091522}
+#samsaraMap{position:absolute;inset:0;width:100%;height:100%;background:#091522;z-index:1}
+#samsaraMap .leaflet-tile{filter:brightness(.77) saturate(.72) contrast(1.08)}
+#samsaraMap .leaflet-control-zoom{margin:15px 14px 0 0;border:1px solid #31475a;box-shadow:0 6px 15px #0006}
+#samsaraMap .leaflet-control-zoom a{width:32px;height:32px;border:0;border-bottom:1px solid #31475a;background:#0c1b29;color:#e9f2f9;line-height:32px}
+#samsaraMap .leaflet-control-zoom a:hover{background:#1a3044;color:#ff9b49}
+#samsaraMap .leaflet-control-attribution{background:#07111dcc;color:#8296a9;font-size:8px}
+#samsaraMap .leaflet-control-attribution a{color:#a4b8c8}
+.samsara-truck-marker{display:flex;align-items:center;justify-content:center;width:31px;height:31px;border:2px solid #d9e6ef;border-radius:9px;background:#2bbd76;color:#062115;box-shadow:0 4px 14px #000a;font-size:16px;font-weight:900;transform:rotate(-2deg)}
+.samsara-truck-marker.loaded{background:#2488e2;color:#061d32}
+.samsara-truck-marker.scheduled{background:#e87522;color:#2b1304}
+.samsara-truck-marker.stopped{background:#738293;color:#09121b}
+.samsara-map-message{position:absolute;z-index:450;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 16px;border:1px solid #32485c;border-radius:10px;background:#071421ed;color:#d8e7f2;font-size:11px;box-shadow:0 10px 25px #0008}
+.samsara-map-message:empty{display:none}
+.samsara-map-legend{position:absolute;z-index:450;right:16px;bottom:16px;display:grid;gap:7px;min-width:156px;padding:11px 13px;border:1px solid #2a4054;border-radius:10px;background:#071421eF;box-shadow:0 8px 20px #0006}
+.samsara-map-legend b{margin-bottom:2px;color:#97aabd;font-size:8px;letter-spacing:.15em}
+.samsara-map-legend span{display:flex;align-items:center;gap:8px;color:#c6d2dc;font-size:10px}
+.samsara-legend-dot{display:inline-block;width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#48ce83;box-shadow:0 0 7px #48ce8370}
+.samsara-legend-dot.loaded{background:#338fe2;box-shadow:0 0 7px #338fe270}
+.samsara-legend-dot.scheduled{background:#ed812f;box-shadow:0 0 7px #ed812f70}
+.samsara-legend-dot.stopped{background:#8794a2;box-shadow:0 0 7px #8794a270}
+.samsara-map-attribution{position:absolute;z-index:450;left:13px;bottom:9px;color:#8698a9;font-size:8px;letter-spacing:.12em;pointer-events:none;text-shadow:0 1px 4px #000}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#0c1b2a!important;color:#eaf1f7!important;border:1px solid #2e465b}
+.leaflet-popup-content{margin:12px 14px!important;min-width:180px;font-family:Inter,system-ui,sans-serif}
+.leaflet-popup-content .samsara-popup-title{font-size:13px;font-weight:900}
+.leaflet-popup-content .samsara-popup-sub{margin-top:3px;color:#90a6b9;font-size:10px}
+.leaflet-popup-content .samsara-popup-grid{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin-top:10px;padding-top:8px;border-top:1px solid #263d51;font-size:10px}
+.leaflet-popup-content .samsara-popup-grid span{color:#8ea4b8}
+.samsara-dashboard-grid{display:grid;grid-template-columns:1.08fr .94fr .97fr 1.08fr 1.25fr;gap:10px;margin:0 0 12px}
+.samsara-info-card{display:flex;flex-direction:column;min-width:0;min-height:205px;padding:12px 12px 10px;border:1px solid #203447;border-radius:11px;background:linear-gradient(180deg,#0d1b29,#091521);box-shadow:0 8px 18px #0002}
+.samsara-card-title{display:flex;align-items:center;gap:8px;min-width:0;color:#dce7ef;font-size:9px;letter-spacing:.07em;white-space:nowrap}
+.samsara-card-title b{overflow:hidden;text-overflow:ellipsis}
+.samsara-card-icon{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#182a3b;color:#eb8a3b;font-size:16px}
+.samsara-card-icon.orange{color:#f38b39}
+.samsara-card-live{margin-left:auto;color:#5dd88e;font-size:7px;font-weight:900;letter-spacing:.12em}
+.samsara-big-number{margin:12px 0 0;color:#f5f8fb;font-size:31px;font-weight:900;letter-spacing:-.05em;line-height:1}
+.samsara-card-caption{margin:5px 0 11px;color:#869bad;font-size:8px;font-weight:800;letter-spacing:.1em}
+.samsara-mini-stats{display:grid;gap:6px;margin-top:auto}
+.samsara-mini-stats>div{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:6px;color:#aebdca;font-size:9px}
+.samsara-mini-stats b{color:#e7eff6;font-size:10px;font-variant-numeric:tabular-nums}
+.samsara-card-foot{display:grid;grid-template-columns:1fr auto;gap:6px 9px;margin-top:7px;color:#9bafbf;font-size:9px}
+.samsara-card-foot b{color:#eaf1f7;text-align:right}
+.samsara-card-note{margin-top:auto;padding-top:8px;color:#758c9f;font-size:8px}
+.samsara-compact-list{display:grid;gap:0;margin-top:9px}
+.samsara-compact-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:6px;min-width:0;padding:6px 0;border-bottom:1px solid #1d2d3c}
+.samsara-compact-row:last-child{border-bottom:0}
+.samsara-compact-rank{color:#70869a;font-size:9px}
+.samsara-compact-row strong{display:block;overflow:hidden;color:#d8e4ed;font-size:9px;font-weight:750;text-overflow:ellipsis;white-space:nowrap}
+.samsara-compact-row small{display:block;margin-top:2px;overflow:hidden;color:#8298aa;font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.samsara-compact-value{color:#f28a39;font-size:10px;font-weight:850;font-variant-numeric:tabular-nums}
+.samsara-load-list{display:grid;gap:0;margin-top:7px}
+.samsara-load-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:7px 0;border-bottom:1px solid #1d2d3c}
+.samsara-load-row strong{display:block;overflow:hidden;color:#d8e4ed;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.samsara-load-row small{display:block;margin-top:3px;color:#8398aa;font-size:8px}
+.samsara-load-state{align-self:center;color:#8bd9a5;font-size:8px;font-weight:800;text-transform:uppercase}
+.samsara-load-state.booked,.samsara-load-state.protransport{color:#f2a15c}
+.samsara-link-button{align-self:flex-start;margin-top:auto;padding:7px 0 0;border:0;background:transparent;color:#ef984d;font-size:8px;font-weight:900;letter-spacing:.07em;cursor:pointer}
+.samsara-empty-line{padding:12px 0;color:#72889a;font-size:9px}
+.samsara-bottom-metrics{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px;padding:11px 14px;border-top:1px solid #223548;border-bottom:1px solid #223548;background:#091521}
+.samsara-bottom-metrics>div{display:flex;align-items:center;gap:9px}
+.samsara-bottom-icon{color:#8b9daf;font-size:22px}
+.samsara-bottom-metrics strong{display:block;color:#eef4f8;font-size:15px;font-weight:850;font-variant-numeric:tabular-nums}
+.samsara-bottom-metrics small{display:block;margin-top:2px;color:#8095a7;font-size:8px;letter-spacing:.08em}
+.samsara-bottom-brand{color:#f08a3a;font-size:17px;font-weight:950;letter-spacing:-.05em}
+.samsara-data-panel{margin:0 0 14px;padding:14px;border:1px solid #203447;border-radius:12px;background:#0a1724}
+.samsara-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px}
+.samsara-panel-count{padding:6px 8px;border:1px solid #294056;border-radius:7px;color:#9aafbf;font-size:8px;font-weight:850;letter-spacing:.1em}
+.samsara-table-wrap{width:100%;overflow:auto}
+.samsara-table{width:100%;min-width:780px;border-collapse:collapse}
+.samsara-table th{padding:10px 9px;border-bottom:1px solid #263b4e;color:#7f95a8;text-align:left;font-size:8px;font-weight:900;letter-spacing:.12em;white-space:nowrap}
+.samsara-table td{padding:10px 9px;border-bottom:1px solid #1a2c3c;color:#cbd8e2;font-size:10px;vertical-align:middle}
+.samsara-table tr:last-child td{border-bottom:0}
+.samsara-table td strong{color:#f1f5f8;font-size:10px}
+.samsara-table .muted{color:#8297a9;font-size:8px}
+.samsara-table select{max-width:100%;min-width:210px;padding:7px 8px;border:1px solid #314b61;border-radius:7px;background:#071321;color:#eaf1f7;font-size:9px}
+.samsara-status-label{display:inline-flex;align-items:center;gap:6px;color:#c9d7e1;font-size:9px;font-weight:800;white-space:nowrap}
+.samsara-status-label i{width:7px;height:7px;border-radius:50%;background:#47cb7d}
+.samsara-status-label.loaded i{background:#358fe1}
+.samsara-status-label.scheduled i{background:#ed812f}
+.samsara-status-label.stopped i{background:#8794a2}
+.samsara-mapping-details{border:0}
+.samsara-mapping-details summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}
+.samsara-mapping-details summary::-webkit-details-marker{display:none}
+.samsara-mapping-details summary span:first-child b{display:block;color:#eaf1f7;font-size:10px;letter-spacing:.1em}
+.samsara-mapping-details summary span:first-child small{display:block;margin-top:4px;color:#8298aa;font-size:9px}
+.samsara-mapping-summary-count{color:#8fdaaa;font-size:8px;font-weight:900;letter-spacing:.08em}
+.samsara-mapping-content{padding-top:12px}
+.samsara-mapping-content>p,.samsara-note{color:#849bad;font-size:9px;line-height:1.55}
+.samsara-footer{padding:14px 0 18px;color:#72889a;text-align:center;font-size:8px;font-weight:800;letter-spacing:.12em}
+@media(max-width:1400px){.samsara-shell{grid-template-columns:220px minmax(0,1fr)}.samsara-main{padding-left:13px;padding-right:13px}.samsara-dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.samsara-info-card{min-height:190px}}
+@media(max-width:1000px){.samsara-shell{grid-template-columns:76px minmax(0,1fr)}.samsara-sidebar{padding:18px 7px}.samsara-brand{justify-content:center;padding:3px 0 22px}.samsara-brand-name,.samsara-side-label,.samsara-side-item>span:not(.samsara-side-icon),.samsara-sidebar-status div,.samsara-sidebar-footer{display:none}.samsara-side-nav{margin-top:20px}.samsara-side-item{justify-content:center;padding:8px 2px}.samsara-side-icon{font-size:20px}.samsara-dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.samsara-top-actions{gap:8px}}
+@media(max-width:700px){.samsara-main{padding:9px 8px 0}.samsara-topbar{align-items:flex-start;flex-direction:column;gap:9px;margin-bottom:10px}.samsara-top-actions{width:100%;justify-content:space-between}.samsara-time-box{padding-left:0}.samsara-map-heading{align-items:flex-start;flex-direction:column}.samsara-map-controls{width:100%;flex-wrap:wrap}.samsara-search{flex:1;width:auto}.samsara-map-wrap{height:56vh;min-height:340px}.samsara-dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.samsara-info-card{min-height:182px;padding:10px}.samsara-card-title{font-size:8px}.samsara-bottom-metrics{flex-wrap:wrap;justify-content:flex-start}.samsara-bottom-metrics>div{min-width:28%}.samsara-bottom-metrics>div:last-child{display:none}.samsara-map-legend{right:8px;bottom:8px;min-width:132px;padding:8px}.samsara-map-legend span{font-size:9px}}
+@media(max-width:440px){.samsara-shell{grid-template-columns:58px minmax(0,1fr)}.samsara-sidebar{padding:15px 4px}.samsara-brand-mark{width:35px;height:35px}.samsara-dashboard-grid{grid-template-columns:1fr 1fr}.samsara-status-box{padding:5px 6px}.samsara-status-box small{font-size:7px}.samsara-status-box strong{font-size:9px}.samsara-refresh-button span{display:none}.samsara-map-controls select{max-width:119px}.samsara-map-legend{display:none}}
+@media(prefers-reduced-motion:reduce){.samsara-live-pulse{box-shadow:none}}
+</style>o<script id="cargoSamsaraIntegration">
+(()=>{
+ const $=id=>document.getElementById(id);
+ const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ const state={fleet:null,map:null,layer:null,markers:[],firstFit:true,loading:false};
+ const api=async(path)=>{
+  const response=await fetch(path,{credentials:"same-origin",cache:"no-store"});
+  if(!response.ok){let message="Request failed ("+response.status+")";try{const body=await response.json();message=typeof body.detail==="string"?body.detail:(body.detail?.message||message)}catch(_){}throw new Error(message)}
+  return response.json();
+ };
+ const gpsOf=vehicle=>vehicle?.gps||{};
+ const gpsTime=vehicle=>gpsOf(vehicle).time||"";
+ const epoch=value=>{const t=value?new Date(value).getTime():NaN;return Number.isFinite(t)?t:0};
+ const formatTime=value=>{const t=epoch(value);return t?new Date(t).toLocaleString():"No GPS data"};
+ const formatAgo=value=>{
+  const t=epoch(value);if(!t)return "No signal";
+  const mins=Math.max(0,Math.round((Date.now()-t)/60000));
+  if(mins<1)return "Just now";
+  if(mins<60)return mins+" min ago";
+  const hours=Math.floor(mins/60);if(hours<24)return hours+"h ago";
+  return Math.floor(hours/24)+"d ago";
+ };
+ const speedOf=vehicle=>{const n=Number(gpsOf(vehicle).speedMilesPerHour);return Number.isFinite(n)?n:0};
+ const locationOf=vehicle=>gpsOf(vehicle).reverseGeo?.formattedLocation||"Location unavailable";
+ const hasCoords=vehicle=>Number.isFinite(Number(gpsOf(vehicle).latitude))&&Number.isFinite(Number(gpsOf(vehicle).longitude));
+ function statusOf(vehicle){
+  const age=Date.now()-epoch(gpsTime(vehicle));
+  if(!epoch(gpsTime(vehicle))||age>2*60*60*1000)return "stopped";
+  const load=String(vehicle.currentLoad?.status||"").toLowerCase();
+  if(load==="transit"||load==="protransport")return "loaded";
+  if(load==="booked")return "scheduled";
+  if(speedOf(vehicle)>=3)return "moving";
+  return "stopped";
  }
- body.cargo-mode-schedule .schedule-grid{display:block!important;width:max-content!important;min-width:1068px!important}
- body.cargo-mode-schedule .schedule-head,
- body.cargo-mode-schedule .driver-row{width:1068px!important;min-width:1068px!important;grid-template-columns:172px repeat(14,64px)!important}
- body.cargo-mode-schedule #driverRows{width:1068px!important;min-width:1068px!important;touch-action:pan-x pan-y!important}
- body.cargo-mode-schedule .day-cell,
- body.cargo-mode-schedule .load-bar{touch-action:pan-x pan-y!important}
-}
-@media(min-width:851px){
- body.cargo-mode-schedule .schedule-scroll{overflow-x:auto!important;overflow-y:hidden!important;touch-action:pan-x pan-y}
-}
-
-/* Restore normal document/page scrolling; only the schedule grid scrolls sideways. */
-html{height:auto!important;min-height:100%;overflow-y:auto!important;overflow-x:hidden!important}
-body.cargo-mode-schedule{
- height:auto!important;min-height:100vh!important;max-height:none!important;
- overflow-x:hidden!important;overflow-y:auto!important;
- position:relative!important;touch-action:pan-y!important;
-}
-body.cargo-mode-schedule #scheduleShell{
- height:auto!important;min-height:calc(100vh - 74px)!important;max-height:none!important;
- overflow:visible!important;
-}
-body.cargo-mode-schedule .schedule-main{
- height:auto!important;max-height:none!important;overflow:visible!important;
-}
-body.cargo-mode-schedule .schedule-scroll{
- max-height:none!important;overscroll-behavior-y:auto!important;
- touch-action:pan-x pan-y!important;
-}
-@media(max-width:850px){
- body.cargo-mode-schedule #workspaceNav{position:relative!important;top:auto!important}
- body.cargo-mode-schedule .schedule-sidebar{position:relative!important;top:auto!important;height:auto!important;max-height:none!important}
-}
-</style>
-<script id="cargoScheduleSideNavigation">
-document.querySelectorAll('[data-side-view]').forEach(button=>button.addEventListener('click',()=>{
- const view=button.dataset.sideView;
- window.setCargoView?.(view);
- document.querySelectorAll('[data-side-key]').forEach(item=>item.classList.toggle('active',item.dataset.sideKey===button.dataset.sideKey));
- if(button.dataset.sideAction==='new-load')document.getElementById('scheduleNew')?.click();
-}));
-</script>
+ const statusLabel=key=>({moving:"Moving",loaded:"In transit",scheduled:"Scheduled",stopped:"Stopped"}[key]||"Unknown");
+ const statusClass=key=>({moving:"moving",loaded:"loaded",scheduled:"scheduled",stopped:"stopped"}[key]||"stopped");
+ function visibleVehicles(){
+  const vehicles=state.fleet?.vehicles||[];
+  const search=String($("samsaraSearch")?.value||"").trim().toLowerCase();
+  const filter=$("samsaraStatusFilter")?.value||"all";
+  return vehicles.filter(v=>{
+   const text=[v.truckNumber,v.driverName,v.name,v.vin,v.licensePlate,locationOf(v)].join(" ").toLowerCase();
+   return (!search||text.includes(search))&&(filter==="all"||statusOf(v)===filter);
+  });
+ }
+ function markerIcon(vehicle){
+  const klass=statusClass(statusOf(vehicle));
+  return L.divIcon({
+   className:"",
+   html:'<div class="samsara-truck-marker '+klass+'" title="'+esc(vehicle.truckNumber||vehicle.name)+'">▰</div>',
+   iconSize:[31,31],iconAnchor:[15,15],popupAnchor:[0,-12]
+  });
+ }
+ async function ensureLeaflet(){
+  if(window.L&&typeof window.L.map==="function")return window.L;
+  const sources=["/api/maps/leaflet.js","https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js","https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"];
+  for(const src of sources){
+   try{
+    await new Promise((resolve,reject)=>{
+     const script=document.createElement("script");script.src=src;script.async=true;
+     script.onload=()=>window.L?.map?resolve():reject(new Error("Leaflet unavailable"));
+     script.onerror=reject;document.head.appendChild(script);
+    });
+    if(window.L?.map)return window.L;
+   }catch(_){}
+  }
+  throw new Error("The interactive map library could not be loaded.");
+ }
+ function initMap(){
+  if(state.map)return;
+  state.map=L.map("samsaraMap",{zoomControl:true,preferCanvas:true,scrollWheelZoom:true}).setView([38.5,-97],4);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{
+   maxZoom:19,subdomains:"abcd",attribution:'© OpenStreetMap © CARTO'
+  }).addTo(state.map);
+  state.layer=L.layerGroup().addTo(state.map);
+  setTimeout(()=>state.map?.invalidateSize(),180);
+ }
+ function popupHtml(vehicle){
+  const gps=gpsOf(vehicle),status=statusOf(vehicle),load=vehicle.currentLoad;
+  const driver=vehicle.driverName||"Not linked to a CargoSync driver";
+  const extras=[
+   ["Status",statusLabel(status)],
+   ["Speed",speedOf(vehicle).toFixed(1)+" mph"],
+   ["Driver",driver],
+   ["GPS update",formatTime(gps.time)]
+  ];
+  if(vehicle.fuelPercent!=null)extras.push(["Fuel",Number(vehicle.fuelPercent).toFixed(0)+"%"]);
+  if(load)extras.push(["Load",load.number+" · "+load.status]);
+  return '<div class="samsara-popup-title">'+esc(vehicle.truckNumber?"TRUCK "+vehicle.truckNumber:vehicle.name)+'</div>'+
+   '<div class="samsara-popup-sub">'+esc(vehicle.name)+'</div>'+
+   '<div class="samsara-popup-sub">'+esc(locationOf(vehicle))+'</div>'+
+   '<div class="samsara-popup-grid">'+extras.map(row=>'<span>'+esc(row[0])+'</span><b>'+esc(row[1])+'</b>').join("")+'</div>';
+ }
+ function fitFleet(){
+  if(!state.map)return;
+  const points=(state.fleet?.vehicles||[]).filter(hasCoords).map(v=>[Number(gpsOf(v).latitude),Number(gpsOf(v).longitude)]);
+  if(points.length>1)state.map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:7});
+  else if(points.length===1)state.map.setView(points[0],9);
+  else state.map.setView([38.5,-97],4);
+ }
+ function renderMap(){
+  if(!state.map||!state.layer||!state.fleet)return;
+  state.layer.clearLayers();state.markers=[];
+  const list=visibleVehicles().filter(hasCoords);
+  for(const vehicle of list){
+   const marker=L.marker([Number(gpsOf(vehicle).latitude),Number(gpsOf(vehicle).longitude)],{icon:markerIcon(vehicle),title:vehicle.truckNumber||vehicle.name});
+   marker.bindPopup(popupHtml(vehicle),{maxWidth:300});
+   marker.addTo(state.layer);state.markers.push(marker);
+  }
+  const allWithCoords=(state.fleet.vehicles||[]).filter(hasCoords).length;
+  $("samsaraMapMessage").textContent=list.length?"":
+   (allWithCoords?"No vehicles match the selected search or filter.":"Samsara has not returned GPS coordinates for these vehicles.");
+  $("samsaraMapSubtitle").textContent=list.length+" of "+(state.fleet.totalVehicles||0)+" vehicles shown on the map · positions supplied by Samsara";
+  if(state.firstFit&&list.length){fitFleet();state.firstFit=false}
+  setTimeout(()=>state.map?.invalidateSize(),80);
+ }
+ function renderStats(){
+  const vehicles=state.fleet?.vehicles||[];
+  const moving=vehicles.filter(v=>statusOf(v)==="moving").length;
+  const loaded=vehicles.filter(v=>statusOf(v)==="loaded").length;
+  const stopped=vehicles.filter(v=>statusOf(v)==="stopped").length;
+  const activeLoads=state.fleet?.activeLoads||[];
+  const booked=activeLoads.filter(l=>l.status==="booked").length;
+  const transit=activeLoads.filter(l=>l.status==="transit"||l.status==="protransport").length;
+  $("samsaraVehicleCount").textContent=String(vehicles.length);
+  $("samsaraMovingCount").textContent=String(moving);
+  $("samsaraLoadedCount").textContent=String(loaded);
+  $("samsaraStoppedCount").textContent=String(stopped);
+  $("samsaraActiveLoads").textContent=String(activeLoads.length);
+  $("samsaraBookedLoads").textContent=String(booked);
+  $("samsaraTransitLoads").textContent=String(transit);
+  $("samsaraFooterVehicles").textContent=String(vehicles.length);
+  $("samsaraFooterMapped").textContent=String((state.fleet?.mappings||[]).length);
+  $("samsaraFooterMoving").textContent=String(moving);
+  $("samsaraFooterLoads").textContent=String(activeLoads.length);
+  $("samsaraVehicleTableCount").textContent=vehicles.length+" VEHICLES";
+  $("samsaraMappedCount").textContent=(state.fleet?.mappings||[]).length+" LINKED";
+  $("samsaraFastestList").innerHTML=vehicles.slice().sort((a,b)=>speedOf(b)-speedOf(a)).slice(0,4).map((v,i)=>
+   '<div class="samsara-compact-row"><span class="samsara-compact-rank">'+(i+1)+'</span><div><strong>'+esc(v.truckNumber?"Truck "+v.truckNumber:v.name)+'</strong><small>'+esc(v.driverName||v.name)+'</small></div><span class="samsara-compact-value">'+speedOf(v).toFixed(0)+' mph</span></div>'
+  ).join("")||'<div class="samsara-empty-line">No vehicle data available.</div>';
+  const recent=vehicles.slice().sort((a,b)=>epoch(gpsTime(b))-epoch(gpsTime(a))).slice(0,4);
+  $("samsaraRecentList").innerHTML=recent.map((v,i)=>
+   '<div class="samsara-compact-row"><span class="samsara-compact-rank">'+(i+1)+'</span><div><strong>'+esc(v.truckNumber?"Truck "+v.truckNumber:v.name)+'</strong><small>'+esc(locationOf(v))+'</small></div><span class="samsara-compact-value">'+esc(formatAgo(gpsTime(v)))+'</span></div>'
+  ).join("")||'<div class="samsara-empty-line">No GPS updates available.</div>';
+  const loads=activeLoads.slice(0,4);
+  $("samsaraCurrentLoads").innerHTML=loads.map(load=>
+   '<div class="samsara-load-row"><div><strong>'+esc(load.truckNumber?"Truck "+load.truckNumber+" · ":"")+esc(load.pickup||"Pickup pending")+' → '+esc(load.delivery||"Delivery pending")+'</strong><small>'+esc(load.number)+' · '+esc(load.driverName||"Driver not assigned")+'</small></div><span class="samsara-load-state '+esc(load.status)+'">'+esc(load.status)+'</span></div>'
+  ).join("")||'<div class="samsara-empty-line">No active loads in CargoSync Schedule.</div>';
+ }
+ function renderTables(){
+  const vehicles=state.fleet?.vehicles||[];
+  const mappings=state.fleet?.mappings||[];
+  const trucks=state.fleet?.trucks||[];
+  const mapByVehicle=new Map(mappings.map(m=>[m.vehicleId,m.truckNumber]));
+  const isAdmin=window.CargoSyncAuth?.currentUser?.role==="admin";
+  const ordered=vehicles.slice().sort((a,b)=>{
+   const an=String(a.truckNumber||"999999"),bn=String(b.truckNumber||"999999");
+   return an.localeCompare(bn,undefined,{numeric:true})||String(a.name).localeCompare(String(b.name));
+  });
+  $("samsaraVehicleRows").innerHTML=ordered.map(v=>{
+   const status=statusOf(v),fuel=v.fuelPercent==null?"—":Number(v.fuelPercent).toFixed(0)+"%";
+   return '<tr><td><strong>'+(v.truckNumber?"Truck "+esc(v.truckNumber):"Unmapped")+'</strong><br><span class="muted">'+esc(v.name)+'</span></td>'+
+    '<td>'+esc(v.driverName||"—")+'</td><td><span class="samsara-status-label '+statusClass(status)+'"><i></i>'+statusLabel(status)+'</span></td>'+
+    '<td>'+esc(locationOf(v))+'</td><td>'+speedOf(v).toFixed(1)+' mph</td><td>'+esc(fuel)+'</td><td>'+esc(formatAgo(gpsTime(v)))+'</td></tr>';
+  }).join("")||'<tr><td colspan="7">No vehicles returned from Samsara.</td></tr>';
+  const byTruck=new Map(vehicles.filter(v=>v.truckNumber).map(v=>[v.truckNumber,v]));
+  $("samsaraDriverRows").innerHTML=trucks.map(t=>{
+   const v=byTruck.get(t.truckNumber);
+   return '<tr><td><strong>'+esc(t.truckNumber)+'</strong></td><td>'+esc(t.driverName||"—")+'</td><td>'+esc(t.trailerNumber||"—")+'</td>'+
+    '<td>'+esc(v?.name||"Not linked")+'</td><td>'+esc(t.driverStatus||"—")+'</td></tr>';
+  }).join("")||'<tr><td colspan="5">No CargoSync driver assignments found.</td></tr>';
+  const mappingCard=$("samsaraMappingPanel");
+  mappingCard.style.display=isAdmin?"block":"none";
+  if(isAdmin){
+   const used=new Set(mappings.map(m=>m.vehicleId));
+   $("samsaraMappingRows").innerHTML=trucks.map(t=>{
+    const current=mappings.find(m=>m.truckNumber===t.truckNumber)?.vehicleId||"";
+    const options='<option value="">Not linked</option>'+vehicles.map(v=>
+     '<option value="'+esc(v.id)+'" '+(v.id===current?"selected":"")+'>'+esc(v.name)+(v.licensePlate?" · "+esc(v.licensePlate):"")+(used.has(v.id)&&v.id!==current?" · already linked":"")+'</option>'
+    ).join("");
+    return '<tr><td><strong>'+esc(t.truckNumber)+'</strong></td><td>'+esc(t.driverName||"—")+'</td>'+
+     '<td><select data-samsara-truck-map="'+esc(t.truckNumber)+'">'+options+'</select></td><td>'+esc(vehicles.find(v=>v.id===current)?.licensePlate||"—")+'</td></tr>';
+   }).join("")||'<tr><td colspan="4">Add trucks in the CargoSync driver roster first.</td></tr>';
+  }
+ }
+ function render(){
+  if(!state.fleet)return;
+  renderMap();renderStats();renderTables();
+  $("samsaraConnection").textContent="ONLINE";
+  $("samsaraStatusDot").classList.remove("offline");
+  $("samsaraSidebarStatus").textContent="Samsara connected · Read only";
+  $("samsaraMapMessage").textContent=visibleVehicles().some(hasCoords)?"":$("samsaraMapMessage").textContent;
+ }
+ async function loadFleet(force=false){
+  if(state.loading)return;
+  state.loading=true;
+  $("samsaraConnection").textContent="SYNCING";
+  $("samsaraMapMessage").textContent="Updating live fleet positions…";
+  try{
+   const url="/api/samsara/fleet"+(force?"?refresh=true":"");
+   state.fleet=await api(url);
+   if(!state.map){await ensureLeaflet();initMap()}
+   render();
+  }catch(error){
+   $("samsaraConnection").textContent="OFFLINE";
+   $("samsaraStatusDot").classList.add("offline");
+   $("samsaraSidebarStatus").textContent="Connection needs attention";
+   $("samsaraMapMessage").textContent=error.message||"Could not load Samsara vehicle data.";
+   $("samsaraMapSubtitle").textContent="Fleet connection unavailable";
+   $("samsaraVehicleRows").innerHTML='<tr><td colspan="7" class="muted">'+esc(error.message||"Could not load fleet.")+'</td></tr>';
+   $("samsaraDriverRows").innerHTML='<tr><td colspan="5">Fleet data is currently unavailable.</td></tr>';
+  }finally{state.loading=false}
+ }
+ function updateClock(){
+  const now=new Date();
+  $("samsaraClock").textContent=now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false});
+  $("samsaraDate").textContent=now.toLocaleDateString([],{day:"2-digit",month:"2-digit",year:"numeric"});
+ }
+ function scrollTo(id){
+  document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
+  document.querySelectorAll(".samsara-side-item").forEach(b=>b.classList.toggle("active",b.dataset.samsaraNav===id));
+ }
+ function handleNav(action){
+  document.querySelectorAll(".samsara-side-item").forEach(b=>b.classList.toggle("active",b.dataset.samsaraNav===action));
+  if(action==="tours"||action==="dispatch"){window.setCargoView?.("schedule");return}
+  if(action==="map"){scrollTo("samsaraMapSection");return}
+  if(action==="vehicles"){scrollTo("samsaraFleetPanel");return}
+  if(action==="drivers"){scrollTo("samsaraDriversPanel");return}
+  if(action==="statistics"){scrollTo("samsaraStatistics");return}
+  if(action==="settings"){scrollTo("samsaraMappingPanel");$("samsaraMappingDetails").open=true;return}
+ }
+ window.loadSamsaraFleet=()=>loadFleet(false);
+ $("samsaraRefresh")?.addEventListener("click",()=>loadFleet(true));
+ $("samsaraFitFleet")?.addEventListener("click",fitFleet);
+ $("samsaraSearch")?.addEventListener("input",renderMap);
+ $("samsaraStatusFilter")?.addEventListener("change",renderMap);
+ document.querySelectorAll("[data-samsara-nav]").forEach(button=>button.addEventListener("click",()=>handleNav(button.dataset.samsaraNav)));
+ $("samsaraMappingRows")?.addEventListener("change",async event=>{
+  const select=event.target.closest("[data-samsara-truck-map]");if(!select)return;
+  select.disabled=true;
+  try{
+   await fetch("/api/samsara/mappings",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({truckNumber:select.dataset.samsaraTruckMap,vehicleId:select.value})}).then(async r=>{if(!r.ok){const x=await r.json().catch(()=>({}));throw new Error(x.detail||"Could not save mapping")}return r.json()});
+   await loadFleet(true);
+  }catch(error){alert(error.message||"Could not save truck mapping.");await loadFleet(false)}
+  finally{select.disabled=false}
+ });
+ updateClock();setInterval(updateClock,1000);
+ setInterval(()=>{if(document.body.classList.contains("cargo-mode-samsara")&&!document.hidden)loadFleet(false)},60000);
+})();
+</script>cript>
 
 <style id="cargoSamsaraModeStyles">
 body.cargo-mode-samsara .route-tab-content,
