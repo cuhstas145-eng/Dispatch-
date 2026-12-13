@@ -36,7 +36,7 @@ SESSION_COOKIE = "cargosync_session"
 SESSION_DAYS = int(os.getenv("CARGOSYNC_SESSION_DAYS", "7"))
 COOKIE_SECURE = os.getenv("CARGOSYNC_SECURE_COOKIES", "0").lower() in {"1", "true", "yes"}
 MAX_DOCUMENT_BYTES = 15 * 1024 * 1024
-ACCESSORIAL_DOC_TYPES = {"detention", "tonu", "layover", "pallet_exchange", "washout", "lumper"}
+ACCESSORIAL_DOC_TYPES = {"detention", "tonu", "layover", "pallet_exchange", "washout", "lumper", "escort"}
 ALLOWED_DOCUMENTS = {
     ".pdf": {"application/pdf"},
     ".png": {"image/png"},
@@ -231,6 +231,24 @@ def init_db() -> None:
             schema = schema.replace("id INTEGER PRIMARY KEY AUTOINCREMENT", "id BIGSERIAL PRIMARY KEY")
             schema = schema.replace("file_bytes BLOB", "file_bytes BYTEA")
         c.executescript(schema)
+        # Extend the accessorial receipt type constraint without losing existing uploads.
+        if USE_POSTGRES:
+            c.execute("ALTER TABLE accessorial_documents DROP CONSTRAINT IF EXISTS accessorial_documents_doc_type_check")
+            c.execute("ALTER TABLE accessorial_documents ADD CONSTRAINT accessorial_documents_doc_type_check CHECK(doc_type IN ('detention','tonu','layover','pallet_exchange','washout','lumper','escort'))")
+        else:
+            accessorial_schema = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='accessorial_documents'").fetchone()
+            if accessorial_schema and "'escort'" not in (accessorial_schema["sql"] or ""):
+                c.execute("""CREATE TABLE accessorial_documents_new (
+                    id TEXT PRIMARY KEY, load_id TEXT NOT NULL,
+                    doc_type TEXT NOT NULL CHECK(doc_type IN ('detention','tonu','layover','pallet_exchange','washout','lumper','escort')),
+                    original_name TEXT NOT NULL, stored_name TEXT NOT NULL, content_type TEXT NOT NULL,
+                    size_bytes INTEGER NOT NULL, file_bytes BLOB, uploaded_by TEXT NOT NULL,
+                    uploaded_at TEXT NOT NULL, UNIQUE(load_id, doc_type)
+                )""")
+                c.execute("INSERT INTO accessorial_documents_new SELECT * FROM accessorial_documents")
+                c.execute("DROP TABLE accessorial_documents")
+                c.execute("ALTER TABLE accessorial_documents_new RENAME TO accessorial_documents")
+                c.execute("CREATE INDEX IF NOT EXISTS idx_accessorial_documents_load ON accessorial_documents(load_id)")
         # Keep existing databases compatible: Pro Viewer is stored as a viewer
         # plus a capability flag so old SQLite CHECK constraints remain valid.
         if USE_POSTGRES:
@@ -1832,7 +1850,7 @@ def detect_document(ext: str, content: bytes, declared_type: str) -> str:
 
 
 @app.put("/api/loads/{load_id}/documents/{doc_type}")
-async def upload_document(load_id: str, doc_type: Literal["rate", "pod", "detention", "tonu", "layover", "pallet_exchange", "washout", "lumper"], request: Request,
+async def upload_document(load_id: str, doc_type: Literal["rate", "pod", "detention", "tonu", "layover", "pallet_exchange", "washout", "lumper", "escort"], request: Request,
                           file: UploadFile = File(...), user: sqlite3.Row = Depends(get_current_user)):
     # Rate confirmation and POD remain in the original table for compatibility.
     # Accessorial receipts use their own table so existing database constraints stay untouched.
@@ -1854,7 +1872,7 @@ async def upload_document(load_id: str, doc_type: Literal["rate", "pod", "detent
 
 
 @app.get("/api/loads/{load_id}/documents/{doc_type}")
-def download_document(load_id: str, doc_type: Literal["rate", "pod", "detention", "tonu", "layover", "pallet_exchange", "washout", "lumper"], user: sqlite3.Row = Depends(get_current_user)):
+def download_document(load_id: str, doc_type: Literal["rate", "pod", "detention", "tonu", "layover", "pallet_exchange", "washout", "lumper", "escort"], user: sqlite3.Row = Depends(get_current_user)):
     table = "accessorial_documents" if doc_type in ACCESSORIAL_DOC_TYPES else "documents"
     with db() as c:
         # Dispatchers may only retrieve documents for loads assigned to them.
@@ -1876,7 +1894,7 @@ def download_document(load_id: str, doc_type: Literal["rate", "pod", "detention"
 
 
 @app.delete("/api/loads/{load_id}/documents/{doc_type}")
-def delete_document(load_id: str, doc_type: Literal["rate", "pod", "detention", "tonu", "layover", "pallet_exchange", "washout", "lumper"], user: sqlite3.Row = Depends(get_current_user)):
+def delete_document(load_id: str, doc_type: Literal["rate", "pod", "detention", "tonu", "layover", "pallet_exchange", "washout", "lumper", "escort"], user: sqlite3.Row = Depends(get_current_user)):
     table = "accessorial_documents" if doc_type in ACCESSORIAL_DOC_TYPES else "documents"
     with db() as c:
         find_load_and_authorize(c, user, load_id, require_edit=True)
