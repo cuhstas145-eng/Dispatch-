@@ -1630,7 +1630,7 @@ body.cargo-mode-samsara #samsaraView{display:block!important;max-width:none!impo
  };
  const speedOf=vehicle=>{const n=Number(gpsOf(vehicle).speedMilesPerHour);return Number.isFinite(n)?n:0};
  const locationOf=vehicle=>gpsOf(vehicle).reverseGeo?.formattedLocation||"Location unavailable";
- const hasCoords=vehicle=>Number.isFinite(Number(gpsOf(vehicle).latitude))&&Number.isFinite(Number(gpsOf(vehicle).longitude));
+ const hasCoords=vehicle=>{const gps=gpsOf(vehicle);return gps.latitude!==null&&gps.latitude!==undefined&&gps.latitude!==""&&gps.longitude!==null&&gps.longitude!==undefined&&gps.longitude!==""&&Number.isFinite(Number(gps.latitude))&&Number.isFinite(Number(gps.longitude));};
  function statusOf(vehicle){
   const age=Date.now()-epoch(gpsTime(vehicle));
   if(!epoch(gpsTime(vehicle))||age>2*60*60*1000)return "stopped";
