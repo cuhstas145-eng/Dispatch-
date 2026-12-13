@@ -511,7 +511,7 @@ function installCityAutocomplete(inputOrId){
  const input=typeof inputOrId==='string'?$(inputOrId):inputOrId;
  if(!input)return;
  // These location fields use the delegated live autocomplete handler at the end of the page.
- if(input.matches('#slPU,#slDEL,#truckLocation,#pickupLocation,#deliveryLocation,.stop-address'))return;
+ if(input.matches('#slPU,#slDEL,#slDeadheadFrom,#truckLocation,#pickupLocation,#deliveryLocation,.stop-address'))return;
  if(input.dataset.cityAutocomplete==='1')return;
  input.dataset.cityAutocomplete='1';input.setAttribute('autocomplete','off');input.setAttribute('aria-autocomplete','list');
  const host=input.parentElement;if(!host)return;host.classList.add('city-autocomplete-host');
@@ -1042,7 +1042,7 @@ function financeMoney(value){return '$'+Number(value||0).toLocaleString('en-US',
 </style><div id="cargoCloudNotice" role="status" aria-live="polite"></div><script>window.showCargoCloudNotice=(message)=>{const el=document.getElementById('cargoCloudNotice');if(!el)return;el.textContent=String(message);el.style.display='block';clearTimeout(window.__cargoCloudNoticeTimer);window.__cargoCloudNoticeTimer=setTimeout(()=>el.style.display='none',6000)};</script>
 <script id="cargoCityLiveAutocomplete">
 (()=> {
- const selector='#slPU,#slDEL,#truckLocation,#pickupLocation,#deliveryLocation,.stop-address';
+ const selector='#slPU,#slDEL,#slDeadheadFrom,#truckLocation,#pickupLocation,#deliveryLocation,.stop-address';
  let activeInput=null,results=[],activeIndex=0,debounce=null,requestSeq=0,suppressInput=null;
  const menu=document.createElement('div');
  menu.className='city-suggestions';
