@@ -54,6 +54,7 @@ body:not(.cargo-authenticated) .route-tab-content,
 body:not(.cargo-authenticated) #routeStats,
 body:not(.cargo-authenticated) #scheduleShell,
 body:not(.cargo-authenticated) #adminView,
+body:not(.cargo-authenticated) #samsaraView,
 body:not(.cargo-authenticated) #workspaceNav,
 body:not(.cargo-authenticated) .top,
 body:not(.cargo-authenticated) .intro,
@@ -195,7 +196,7 @@ body.load-modal-open #routeMap .leaflet-marker-pane{display:none!important}
 <p class="intro">Your dispatch workspace: route planning, team Schedule, load documents, and RPM — connected in one place.</p>
 <nav id="workspaceNav" class="workspace-nav" aria-label="CargoSync workspace">
  <div class="workspace-nav-left"><span class="workspace-nav-mark">CS</span><span class="workspace-nav-name">CargoSync <small>DISPATCH WORKSPACE</small></span></div>
- <div class="workspace-nav-tabs"><button type="button" class="workspace-tab active" data-cargo-view="route"><span>↗</span> Route Planner</button><button type="button" class="workspace-tab" data-cargo-view="schedule"><span>▦</span> Schedule</button><button type="button" class="workspace-tab" data-cargo-view="finance" id="financeNavTab" style="display:none"><span>$</span> Finance</button><button type="button" class="workspace-tab admin-tab" data-cargo-view="admin" id="adminNavTab"><span>⚙</span> Admin Panel</button></div>
+ <div class="workspace-nav-tabs"><button type="button" class="workspace-tab active" data-cargo-view="route"><span>↗</span> Route Planner</button><button type="button" class="workspace-tab" data-cargo-view="schedule"><span>▦</span> Schedule</button><button type="button" class="workspace-tab" data-cargo-view="samsara" id="samsaraNavTab" style="display:none"><span>⌖</span> Samsara</button><button type="button" class="workspace-tab" data-cargo-view="finance" id="financeNavTab" style="display:none"><span>$</span> Finance</button><button type="button" class="workspace-tab admin-tab" data-cargo-view="admin" id="adminNavTab"><span>⚙</span> Admin Panel</button></div>
  <div class="workspace-nav-user"><span class="connection-dot"></span><span id="navUserLabel">Signed out</span><button id="changeOwnPassword" type="button" class="workspace-logout">Change password</button><button id="logoutButton" type="button" class="workspace-logout">Log out</button></div>
 </nav>
 <style>
@@ -420,6 +421,38 @@ body.load-modal-open #routeMap .leaflet-marker-pane{display:none!important}
 <section id="financeView" class="finance-page" aria-label="Finance" style="display:none">
  <div class="finance-header"><div><div class="admin-kicker">CARGOSYNC ACCOUNTING</div><h1>Finance</h1><p class="admin-desc" id="financeSubtitle">Load revenue, accessorial charges, RPM and dispatcher earnings.</p></div><button type="button" class="secondary" id="refreshFinance">↻ Refresh figures</button></div>
  <div id="financeContent"><div class="finance-loading">Loading financial summary…</div></div>
+</section>
+
+<section id="samsaraView" class="admin-page" aria-label="Samsara fleet" style="display:none">
+ <div class="admin-header">
+  <div><div class="admin-kicker">LIVE TELEMATICS · READ ONLY</div><div class="admin-title">Samsara Fleet</div><div class="admin-desc">Live vehicle locations and speed from Samsara. Link each CargoSync truck to its corresponding Samsara vehicle; existing dispatch records remain unchanged.</div></div>
+  <div class="admin-toolbar"><span class="team-chip" id="samsaraConnection">Checking connection…</span><button type="button" class="secondary" id="samsaraRefresh">↻ Refresh fleet</button></div>
+ </div>
+ <div class="admin-metrics" id="samsaraMetrics">
+  <div class="admin-metric"><strong id="samsaraVehicleCount">—</strong><span>Vehicles visible</span></div>
+  <div class="admin-metric"><strong id="samsaraMappedCount">—</strong><span>CargoSync trucks linked</span></div>
+  <div class="admin-metric"><strong id="samsaraUpdatedAt">—</strong><span>Last refreshed</span></div>
+ </div>
+ <div class="admin-card" id="samsaraMappingCard" style="margin-bottom:14px">
+  <h3>Truck mapping</h3><div class="admin-desc" style="margin-bottom:10px">Select the matching Samsara vehicle for each truck already in the CargoSync driver roster. A vehicle can be assigned to only one CargoSync truck.</div>
+  <div class="admin-table-wrap"><table class="admin-table" style="min-width:620px"><thead><tr><th>TRUCK</th><th>DRIVER</th><th>SAMSARA VEHICLE</th></tr></thead><tbody id="samsaraMappingRows"><tr><td colspan="3">Loading mappings…</td></tr></tbody></table></div>
+ </div>
+ <div class="admin-card">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h3 style="margin:0">Live vehicle locations</h3><input id="samsaraSearch" placeholder="Search truck, vehicle, plate, VIN or location" style="max-width:330px"></div>
+  <div class="admin-table-wrap" style="margin-top:12px"><table class="admin-table" style="min-width:850px"><thead><tr><th>TRUCK</th><th>SAMSARA VEHICLE</th><th>PLATE / VIN</th><th>CURRENT LOCATION</th><th>SPEED</th><th>GPS TIME</th></tr></thead><tbody id="samsaraFleetRows"><tr><td colspan="6">Loading fleet data…</td></tr></tbody></table></div>
+  <div class="muted" id="samsaraFleetNote" style="margin-top:10px">GPS timestamps are supplied by Samsara. No vehicle commands or write operations are available in CargoSync.</div>
+ </div>
+ <style>
+ #samsaraView .admin-card{margin-top:12px}
+ #samsaraView .admin-table td{vertical-align:middle;line-height:1.45}
+ #samsaraView .admin-table select{min-width:260px;max-width:100%;background:#09131c;color:#eaf5ff;border:1px solid #345064;border-radius:8px;padding:8px;font:inherit;font-size:11px}
+ #samsaraView .samsara-location{max-width:320px;white-space:normal;overflow-wrap:anywhere;color:#d4e5f1}
+ #samsaraView .samsara-muted{color:#8da3b5}
+ #samsaraView .samsara-moving{color:#86efc0;font-weight:800}
+ #samsaraView .samsara-stale{color:#f3c879;font-weight:800}
+ #samsaraView .samsara-error{color:#ffb8b8}
+ @media(max-width:650px){#samsaraView .admin-header{gap:8px}#samsaraView .admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ </style>
 </section>
 
 <section id="adminView" class="admin-page" aria-label="Admin panel">
@@ -930,10 +963,10 @@ function financeMoney(value){return '$'+Number(value||0).toLocaleString('en-US',
   }catch(err){body.innerHTML='<tr><td colspan="3">'+esc(err.message||'Unable to load commission settings')+'</td></tr>'}
  }
   function renderUsers(){if(!$('adminUsersBody'))return;const users=readUsers();$('metricUsers').textContent=users.length;$('metricDispatchers').textContent=users.filter(u=>u.role==='dispatcher').length;$('metricLoads').textContent=readScheduleLoads().length;$('adminNoUsers').style.display=users.length?'none':'block';$('adminUsersBody').innerHTML=users.slice().sort((a,b)=>{const rank={admin:0,dispatcher:1,pro_viewer:2,viewer:3},delta=(rank[a.role]??9)-(rank[b.role]??9);if(delta)return delta;if(a.role==='dispatcher'&&b.role==='dispatcher')return dispatcherRank(a)-dispatcherRank(b)||String(a.name||'').localeCompare(String(b.name||''));return String(a.name||'').localeCompare(String(b.name||''))}).map(u=>`<tr><td><b>${esc(u.name)}</b>${u.username===currentUser?.username?'<br><span style="font-size:9px;color:#49d49a">Current account</span>':''}${u.active===false?'<br><span style="color:#ffb66f">Disabled</span>':''}</td><td>${esc(u.username)}</td><td>${esc(u.phone||'—')}</td><td><span class="role-pill ${esc(u.role)}">${esc(roleLabel[u.role]||u.role)}</span></td><td>${u.createdAt?new Date(u.createdAt).toLocaleDateString():'—'}</td><td><div class="user-action-row"><button type="button" class="secondary" data-reset-user="${esc(u.id)}" ${u.id===currentUser?.id?'disabled title="Use Change password in the top bar for your own account"':''}>Reset password</button><button type="button" class="danger" data-delete-user="${esc(u.id)}" ${users.filter(x=>x.role==='admin'&&x.active!==false).length<=1&&u.role==='admin'?'disabled':''}>Delete</button></div></td></tr>`).join('');renderDriverAdmin();window.CargoSyncSchedule?.refresh?.();renderCommissionSettings()}
- function setView(view){const role=currentUser?.role;if(view==='admin'&&role!=='admin')view='schedule';if(view==='finance'&&!['admin','dispatcher'].includes(role))view='schedule';document.body.classList.remove('cargo-mode-route','cargo-mode-schedule','cargo-mode-admin','cargo-mode-finance','cargo-mode-mc');document.body.classList.add('cargo-mode-'+view);document.querySelectorAll('[data-cargo-view]').forEach(b=>b.classList.toggle('active',b.dataset.cargoView===view));const sideDefault=({route:'dashboard',schedule:'schedule',finance:'reports',admin:'admin'})[view]||'dashboard';document.querySelectorAll('[data-side-key]').forEach(b=>b.classList.toggle('active',b.dataset.sideKey===sideDefault));const route=$('routePlannerPanel');if(route)route.style.display=view==='route'?'block':'none';const sched=$('scheduleShell');if(sched)sched.style.display=view==='schedule'?'block':'none';const av=$('adminView');if(av)av.style.display=view==='admin'?'block':'none';const fv=$('financeView');if(fv)fv.style.display=view==='finance'?'block':'none';const mc=$('mcCheckerPanel');if(mc)mc.style.display=view==='mc'?'block':'none';$('adminNavTab').style.display=role==='admin'?'inline-flex':'none';$('financeNavTab').style.display=['admin','dispatcher'].includes(role)?'inline-flex':'none';if(view==='schedule')setTimeout(()=>window.dispatchEvent(new Event('resize')),100);else if(view==='route')setTimeout(()=>{window.dispatchEvent(new Event('resize'));window.CargoSyncMap?.refresh?.()},180);if(view==='admin'){renderUsers();renderCommissionSettings()}if(view==='finance')renderFinance()}
+ function setView(view){const role=currentUser?.role;if(view==='admin'&&role!=='admin')view='schedule';if(view==='finance'&&!['admin','dispatcher'].includes(role))view='schedule';if(view==='samsara'&&!['admin','dispatcher'].includes(role))view='schedule';document.body.classList.remove('cargo-mode-route','cargo-mode-schedule','cargo-mode-admin','cargo-mode-finance','cargo-mode-mc','cargo-mode-samsara');document.body.classList.add('cargo-mode-'+view);document.querySelectorAll('[data-cargo-view]').forEach(b=>b.classList.toggle('active',b.dataset.cargoView===view));const sideDefault=({route:'dashboard',schedule:'schedule',finance:'reports',admin:'admin'})[view]||'dashboard';document.querySelectorAll('[data-side-key]').forEach(b=>b.classList.toggle('active',b.dataset.sideKey===sideDefault));const route=$('routePlannerPanel');if(route)route.style.display=view==='route'?'block':'none';const sched=$('scheduleShell');if(sched)sched.style.display=view==='schedule'?'block':'none';const av=$('adminView');if(av)av.style.display=view==='admin'?'block':'none';const fv=$('financeView');if(fv)fv.style.display=view==='finance'?'block':'none';const mc=$('mcCheckerPanel');if(mc)mc.style.display=view==='mc'?'block':'none';const sv=$('samsaraView');if(sv)sv.style.display=view==='samsara'?'block':'none';$('adminNavTab').style.display=role==='admin'?'inline-flex':'none';$('financeNavTab').style.display=['admin','dispatcher'].includes(role)?'inline-flex':'none';$('samsaraNavTab').style.display=['admin','dispatcher'].includes(role)?'inline-flex':'none';if(view==='schedule')setTimeout(()=>window.dispatchEvent(new Event('resize')),100);else if(view==='route')setTimeout(()=>{window.dispatchEvent(new Event('resize'));window.CargoSyncMap?.refresh?.()},180);if(view==='admin'){renderUsers();renderCommissionSettings()}if(view==='finance')renderFinance();if(view==='samsara')window.loadSamsaraFleet?.()}
  window.setCargoView=setView;window.__refreshCargoWorkspace=()=>{renderUsers()};window.CargoSyncAuth={get currentUser(){return currentUser},canEdit(){return currentUser?.role!=='viewer'}};
- function signedIn(user){currentUser=user;document.body.classList.add('cargo-authenticated');$('loginOverlay').style.display='none';$('workspaceNav').style.display='flex';$('navUserLabel').textContent=user.name+' · '+(roleLabel[user.role]||user.role);$('adminNavTab').style.display=user.role==='admin'?'inline-flex':'none';$('financeNavTab').style.display=['admin','dispatcher'].includes(user.role)?'inline-flex':'none';$('scheduleSideDrivers').style.display=user.role==='admin'?'flex':'none';$('scheduleSideAdmin').style.display=user.role==='admin'?'flex':'none';$('scheduleSideReports').style.display=['admin','dispatcher'].includes(user.role)?'flex':'none';window.__CARGOSYNC_CLOUD_READY__=true;const requestedView=new URLSearchParams(location.search).get('view');setView(requestedView==='schedule'?'schedule':'route');if(user.mustChangePassword)forcePasswordChange()}
- function signedOut(){currentUser=null;document.body.classList.remove('cargo-authenticated');$('loginOverlay').style.display='flex';$('workspaceNav').style.display='none';document.body.classList.remove('cargo-mode-schedule','cargo-mode-admin','cargo-mode-finance');document.body.classList.add('cargo-mode-route');$('financeNavTab').style.display='none';$('financeView').style.display='none';$('loginPassword').value='';$('loginError').style.display='none';window.__CARGOSYNC_CLOUD_READY__=false}
+ function signedIn(user){currentUser=user;document.body.classList.add('cargo-authenticated');$('loginOverlay').style.display='none';$('workspaceNav').style.display='flex';$('navUserLabel').textContent=user.name+' · '+(roleLabel[user.role]||user.role);$('adminNavTab').style.display=user.role==='admin'?'inline-flex':'none';$('financeNavTab').style.display=['admin','dispatcher'].includes(user.role)?'inline-flex':'none';$('samsaraNavTab').style.display=['admin','dispatcher'].includes(user.role)?'inline-flex':'none';$('scheduleSideDrivers').style.display=user.role==='admin'?'flex':'none';$('scheduleSideAdmin').style.display=user.role==='admin'?'flex':'none';$('scheduleSideReports').style.display=['admin','dispatcher'].includes(user.role)?'flex':'none';window.__CARGOSYNC_CLOUD_READY__=true;const requestedView=new URLSearchParams(location.search).get('view');setView(requestedView==='schedule'?'schedule':'route');if(user.mustChangePassword)forcePasswordChange()}
+ function signedOut(){currentUser=null;document.body.classList.remove('cargo-authenticated');$('loginOverlay').style.display='flex';$('workspaceNav').style.display='none';document.body.classList.remove('cargo-mode-schedule','cargo-mode-admin','cargo-mode-finance','cargo-mode-samsara');document.body.classList.add('cargo-mode-route');$('financeNavTab').style.display='none';$('samsaraNavTab').style.display='none';$('samsaraView').style.display='none';$('financeView').style.display='none';$('loginPassword').value='';$('loginError').style.display='none';window.__CARGOSYNC_CLOUD_READY__=false}
  async function changePassword(currentPassword,newPassword){return api('/api/auth/password',{method:'POST',body:JSON.stringify({current_password:currentPassword,new_password:newPassword})})}
  async function forcePasswordChange(){let temp=sessionStorage.getItem('cargosync_force_current_password')||'';sessionStorage.removeItem('cargosync_force_current_password');if(!temp){alert('Your account needs a password change. Sign out, then sign in again in this tab using the temporary password to finish setup.');await api('/api/auth/logout',{method:'POST'}).catch(()=>{});location.reload();return}const next=prompt('Your administrator reset your password. Create a new password (at least 8 characters):');if(next===null){alert('Please change this temporary password before continuing to work.');await api('/api/auth/logout',{method:'POST'}).catch(()=>{});location.reload();return}if(next.length<8){alert('Use at least 8 characters. Sign in again and repeat the password change.');await api('/api/auth/logout',{method:'POST'}).catch(()=>{});location.reload();return}try{await changePassword(temp,next);alert('Password changed successfully.');await refreshWorkspace();location.reload()}catch(e){alert(e.message);await api('/api/auth/logout',{method:'POST'}).catch(()=>{});location.reload()}}
  $('workspaceNav').style.display='none';
@@ -1339,4 +1372,111 @@ document.querySelectorAll('[data-side-view]').forEach(button=>button.addEventLis
 }));
 </script>
 
+<style id="cargoSamsaraModeStyles">
+body.cargo-mode-samsara .route-tab-content,
+body.cargo-mode-samsara #routeStats,
+body.cargo-mode-samsara #scheduleShell,
+body.cargo-mode-samsara #adminView,
+body.cargo-mode-samsara #financeView,
+body.cargo-mode-samsara #mcCheckerPanel{display:none!important}
+body.cargo-mode-samsara #samsaraView{display:block!important}
+</style>
+<script id="cargoSamsaraIntegration">
+(()=>{
+ const $=id=>document.getElementById(id);
+ const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ let fleetData=null;
+ let loadError="";
+ const request=async(path,options={})=>{
+  const response=await fetch(path,{credentials:"same-origin",cache:"no-store",...options,headers:{...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
+  if(!response.ok){let message="Request failed ("+response.status+")";try{const payload=await response.json();message=typeof payload.detail==="string"?payload.detail:(payload.detail?.message||message)}catch(_){}throw new Error(message)}
+  return response.json();
+ };
+ const formatTime=value=>{if(!value)return "No GPS update";const date=new Date(value);return Number.isNaN(date.getTime())?"Unknown":date.toLocaleString()};
+ const gpsTime=vehicle=>vehicle.gps?.time||"";
+ const speedText=vehicle=>{
+  const speed=Number(vehicle.gps?.speedMilesPerHour);
+  return Number.isFinite(speed)?speed.toFixed(1)+" mph":"—";
+ };
+ const isStale=vehicle=>{
+  const stamp=gpsTime(vehicle);
+  return !stamp||Date.now()-new Date(stamp).getTime()>24*60*60*1000;
+ };
+ function render(){
+  if(!fleetData)return;
+  const vehicles=Array.isArray(fleetData.vehicles)?fleetData.vehicles:[];
+  const trucks=Array.isArray(fleetData.trucks)?fleetData.trucks:[];
+  const mappings=Array.isArray(fleetData.mappings)?fleetData.mappings:[];
+  const admin=window.CargoSyncAuth?.currentUser?.role==="admin";
+  const mapByTruck=new Map(mappings.map(item=>[item.truckNumber,item.vehicleId]));
+  const truckByVehicle=new Map(mappings.map(item=>[item.vehicleId,item.truckNumber]));
+  $("samsaraConnection").textContent="● Connected · Read only";
+  $("samsaraVehicleCount").textContent=String(fleetData.totalVehicles??vehicles.length);
+  $("samsaraMappedCount").textContent=String(mappings.length);
+  $("samsaraUpdatedAt").textContent=new Date(fleetData.fetchedAt||Date.now()).toLocaleTimeString();
+  $("samsaraMappingCard").style.display=admin?"block":"none";
+  if(admin){
+   $("samsaraMappingRows").innerHTML=trucks.length?trucks.map(truck=>{
+    const selected=mapByTruck.get(truck.truckNumber)||"";
+    const options='<option value="">Not linked</option>'+vehicles.map(vehicle=>'<option value="'+esc(vehicle.id)+'" '+(vehicle.id===selected?"selected":"")+'>'+esc(vehicle.name)+(vehicle.licensePlate?" · "+esc(vehicle.licensePlate):"")+'</option>').join("");
+    return '<tr><td><b>'+esc(truck.truckNumber)+'</b></td><td>'+esc(truck.driverName||"—")+'</td><td><select data-samsara-truck-map="'+esc(truck.truckNumber)+'">'+options+'</select></td></tr>';
+   }).join(""):'<tr><td colspan="3" class="samsara-muted">Add drivers and truck numbers in CargoSync first.</td></tr>';
+  }else{
+   $("samsaraMappingRows").innerHTML="";
+  }
+  const search=String($("samsaraSearch").value||"").trim().toLowerCase();
+  const filtered=vehicles.filter(vehicle=>{
+   const text=[vehicle.truckNumber,vehicle.name,vehicle.licensePlate,vehicle.vin,vehicle.gps?.reverseGeo?.formattedLocation].join(" ").toLowerCase();
+   return !search||text.includes(search);
+  });
+  $("samsaraFleetRows").innerHTML=filtered.length?filtered.map(vehicle=>{
+   const gps=vehicle.gps||{};
+   const location=gps.reverseGeo?.formattedLocation||((gps.latitude!=null&&gps.longitude!=null)?Number(gps.latitude).toFixed(5)+", "+Number(gps.longitude).toFixed(5):"Location unavailable");
+   const speed=Number(gps.speedMilesPerHour);
+   const stale=isStale(vehicle);
+   const state=stale?'<span class="samsara-stale">GPS stale</span>':(Number.isFinite(speed)&&speed>1?'<span class="samsara-moving">Moving</span>':'<span class="samsara-muted">Stopped</span>');
+   const plate=vehicle.licensePlate||"—";
+   const vin=vehicle.vin||"";
+   return '<tr><td><b>'+esc(vehicle.truckNumber||"Unmapped")+'</b></td><td><b>'+esc(vehicle.name)+'</b><br><span class="samsara-muted">'+state+'</span></td><td>'+esc(plate)+'<br><span class="samsara-muted">'+esc(vin)+'</span></td><td class="samsara-location">'+esc(location)+'</td><td>'+esc(speedText(vehicle))+'</td><td>'+esc(formatTime(gps.time))+'</td></tr>';
+  }).join(""):'<tr><td colspan="6" class="samsara-muted">No vehicles match this search or no mapped trucks are visible for this account.</td></tr>';
+  $("samsaraFleetNote").textContent=admin?"GPS data is supplied by Samsara. The data is refreshed when this page opens or when you press Refresh fleet. Vehicle control and write operations are not available.":"Only vehicles mapped to trucks assigned to your dispatcher account are shown.";
+ }
+ async function loadFleet(){
+  const status=$("samsaraConnection");
+  if(status)status.textContent="Connecting…";
+  $("samsaraFleetRows").innerHTML='<tr><td colspan="6">Loading live fleet data…</td></tr>';
+  try{
+   fleetData=await request("/api/samsara/fleet");
+   loadError="";
+   render();
+  }catch(error){
+   loadError=error.message||"Could not load Samsara fleet.";
+   $("samsaraConnection").textContent="Connection issue";
+   $("samsaraVehicleCount").textContent="—";
+   $("samsaraMappedCount").textContent="—";
+   $("samsaraUpdatedAt").textContent="—";
+   $("samsaraMappingRows").innerHTML='<tr><td colspan="3" class="samsara-error">'+esc(loadError)+'</td></tr>';
+   $("samsaraFleetRows").innerHTML='<tr><td colspan="6" class="samsara-error">'+esc(loadError)+'</td></tr>';
+   $("samsaraFleetNote").textContent="Check the token permissions in Samsara and the SAMSARA_API_TOKEN environment variable in Render. The token value is never displayed here.";
+  }
+ }
+ window.loadSamsaraFleet=loadFleet;
+ $("samsaraRefresh")?.addEventListener("click",loadFleet);
+ $("samsaraSearch")?.addEventListener("input",()=>{if(fleetData)render()});
+ $("samsaraMappingRows")?.addEventListener("change",async event=>{
+  const select=event.target.closest("[data-samsara-truck-map]");
+  if(!select)return;
+  select.disabled=true;
+  try{
+   await request("/api/samsara/mappings",{method:"POST",body:JSON.stringify({truckNumber:select.dataset.samsaraTruckMap,vehicleId:select.value})});
+   await loadFleet();
+  }catch(error){
+   alert(error.message||"Could not save the truck mapping.");
+   await loadFleet();
+  }finally{
+   select.disabled=false;
+  }
+ });
+})();
+</script>
 </body></html>
