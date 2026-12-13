@@ -1824,18 +1824,18 @@ body.cargo-mode-samsara #samsaraView{display:block!important;max-width:none!impo
   $("samsaraClock").textContent=now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false});
   $("samsaraDate").textContent=now.toLocaleDateString([],{day:"2-digit",month:"2-digit",year:"numeric"});
  }
- function scrollTo(id){
+ function scrollTo(id,navKey){
   document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
-  document.querySelectorAll(".samsara-side-item").forEach(b=>b.classList.toggle("active",b.dataset.samsaraNav===id));
+  document.querySelectorAll(".samsara-side-item").forEach(b=>b.classList.toggle("active",b.dataset.samsaraNav===navKey));
  }
  function handleNav(action){
   document.querySelectorAll(".samsara-side-item").forEach(b=>b.classList.toggle("active",b.dataset.samsaraNav===action));
   if(action==="tours"||action==="dispatch"){window.setCargoView?.("schedule");return}
-  if(action==="map"){scrollTo("samsaraMapSection");return}
-  if(action==="vehicles"){scrollTo("samsaraFleetPanel");return}
-  if(action==="drivers"){scrollTo("samsaraDriversPanel");return}
-  if(action==="statistics"){scrollTo("samsaraStatistics");return}
-  if(action==="settings"){scrollTo("samsaraMappingPanel");$("samsaraMappingDetails").open=true;return}
+  if(action==="map"){scrollTo("samsaraMapSection","map");return}
+  if(action==="vehicles"){scrollTo("samsaraFleetPanel","vehicles");return}
+  if(action==="drivers"){scrollTo("samsaraDriversPanel","drivers");return}
+  if(action==="statistics"){scrollTo("samsaraStatistics","statistics");return}
+  if(action==="settings"){scrollTo("samsaraMappingPanel","settings");$("samsaraMappingDetails").open=true;return}
  }
  window.loadSamsaraFleet=()=>loadFleet(false);
  $("samsaraRefresh")?.addEventListener("click",()=>loadFleet(true));
