@@ -279,6 +279,18 @@ def init_db() -> None:
 
 init_db()
 
+# CargoSync ↔ Samsara truck mapping is kept separately from the dispatch roster.
+# This table is additive and does not rewrite existing users, drivers, loads, or documents.
+with db() as c:
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS samsara_vehicle_mappings (
+            truck_number TEXT PRIMARY KEY,
+            vehicle_id TEXT NOT NULL UNIQUE,
+            updated_at TEXT NOT NULL,
+            updated_by TEXT NOT NULL
+        )
+    """)
+
 
 def log_storage_diagnostics() -> None:
     """Log safe storage identity and row counts for deployment verification."""
@@ -618,6 +630,210 @@ def fmcsa_mc_lookup(mc_number: str, user: sqlite3.Row = Depends(get_current_user
     if not docket or len(docket) > 10:
         raise HTTPException(status_code=400, detail="Enter a valid numeric MC/MX number.")
     return _safer_snapshot(docket)
+
+
+# Samsara read-only fleet integration.
+_SAMSARA_FLEET_CACHE: dict[str, Any] = {"fetched_at": 0.0, "vehicles": []}
+
+
+def _samsara_get_json(path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    token = os.getenv("SAMSARA_API_TOKEN", "").strip()
+    if not token:
+        raise HTTPException(status_code=503, detail="Samsara API token is not configured on this CargoSync service.")
+    url = "https://api.samsara.com" + path
+    if params:
+        url += "?" + urlencode(params)
+    request = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": "Bearer " + token,
+            "Accept": "application/json",
+            "User-Agent": "CargoSync-Dispatch/1.0",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            raw = response.read(8_000_000)
+        payload = json.loads(raw.decode("utf-8"))
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=502, detail="Samsara returned an unexpected response.")
+        return payload
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            raise HTTPException(
+                status_code=502,
+                detail="Samsara rejected the API token. Check that it has Read Vehicles and Read Vehicle Statistics permissions.",
+            )
+        if exc.code == 429:
+            raise HTTPException(status_code=503, detail="Samsara rate limit reached. Retry in a moment.")
+        raise HTTPException(status_code=502, detail=f"Samsara API request failed (HTTP {exc.code}).")
+    except (urllib.error.URLError, TimeoutError):
+        raise HTTPException(status_code=502, detail="CargoSync could not reach the Samsara API. Try again shortly.")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise HTTPException(status_code=502, detail="Samsara returned invalid JSON.")
+
+
+def _samsara_get_all(path: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    cursor = ""
+    for _ in range(20):
+        page_params = dict(params or {})
+        page_params["limit"] = 512
+        if cursor:
+            page_params["after"] = cursor
+        payload = _samsara_get_json(path, page_params)
+        page_rows = payload.get("data", [])
+        if not isinstance(page_rows, list):
+            raise HTTPException(status_code=502, detail="Samsara returned an unexpected fleet data format.")
+        rows.extend(row for row in page_rows if isinstance(row, dict))
+        pagination = payload.get("pagination") or {}
+        if not pagination.get("hasNextPage"):
+            break
+        next_cursor = str(pagination.get("endCursor") or "")
+        if not next_cursor or next_cursor == cursor:
+            break
+        cursor = next_cursor
+    return rows
+
+
+def _samsara_fetch_fleet(force_refresh: bool = False) -> list[dict[str, Any]]:
+    now = time.monotonic()
+    cached = _SAMSARA_FLEET_CACHE.get("vehicles") or []
+    if not force_refresh and cached and now - float(_SAMSARA_FLEET_CACHE.get("fetched_at") or 0) < 15:
+        return cached
+
+    raw_vehicles = _samsara_get_all("/fleet/vehicles")
+    raw_stats = _samsara_get_all("/fleet/vehicles/stats", {"types": "gps"})
+    stats_by_id = {
+        str(item.get("id")): item
+        for item in raw_stats
+        if item.get("id") is not None
+    }
+
+    vehicles: list[dict[str, Any]] = []
+    for item in raw_vehicles:
+        vehicle_id = str(item.get("id") or "")
+        if not vehicle_id:
+            continue
+        stat = stats_by_id.get(vehicle_id, {})
+        gps = stat.get("gps")
+        if isinstance(gps, list):
+            gps = gps[-1] if gps else None
+        if not isinstance(gps, dict):
+            gps = None
+        external_ids = item.get("externalIds") if isinstance(item.get("externalIds"), dict) else {}
+        vehicles.append({
+            "id": vehicle_id,
+            "name": str(item.get("name") or ("Vehicle " + vehicle_id)),
+            "vin": str(item.get("vin") or external_ids.get("samsara.vin") or ""),
+            "licensePlate": str(item.get("licensePlate") or ""),
+            "make": str(item.get("make") or ""),
+            "model": str(item.get("model") or ""),
+            "year": item.get("year"),
+            "gps": gps,
+        })
+
+    _SAMSARA_FLEET_CACHE["vehicles"] = vehicles
+    _SAMSARA_FLEET_CACHE["fetched_at"] = now
+    return vehicles
+
+
+@app.get("/api/samsara/fleet")
+def samsara_fleet(user: sqlite3.Row = Depends(get_current_user)):
+    role = effective_role(user)
+    if role not in {"admin", "dispatcher"}:
+        raise HTTPException(status_code=403, detail="Samsara fleet data is available only to administrators and dispatchers.")
+
+    vehicles = _samsara_fetch_fleet()
+    with db() as c:
+        drivers, _ = read_state(c, "cargosync_drivers_v1")
+        mapping_rows = c.execute(
+            "SELECT truck_number,vehicle_id,updated_at,updated_by FROM samsara_vehicle_mappings ORDER BY truck_number"
+        ).fetchall()
+    mappings = [
+        {
+            "truckNumber": str(row["truck_number"]),
+            "vehicleId": str(row["vehicle_id"]),
+            "updatedAt": str(row["updated_at"]),
+            "updatedBy": str(row["updated_by"]),
+        }
+        for row in mapping_rows
+    ]
+    trucks = [
+        {
+            "truckNumber": str(driver.get("truck") or "").strip(),
+            "driverName": str(driver.get("name") or ""),
+            "dispatcherId": driver.get("dispatcherId"),
+        }
+        for driver in drivers
+        if isinstance(driver, dict) and str(driver.get("truck") or "").strip()
+    ]
+
+    if role == "dispatcher":
+        assigned_trucks = {truck["truckNumber"] for truck in trucks if truck.get("dispatcherId") == user["id"]}
+        mappings = [mapping for mapping in mappings if mapping["truckNumber"] in assigned_trucks]
+        allowed_vehicle_ids = {mapping["vehicleId"] for mapping in mappings}
+        vehicles = [vehicle for vehicle in vehicles if vehicle["id"] in allowed_vehicle_ids]
+        trucks = [truck for truck in trucks if truck["truckNumber"] in assigned_trucks]
+
+    mapping_by_vehicle = {mapping["vehicleId"]: mapping["truckNumber"] for mapping in mappings}
+    for vehicle in vehicles:
+        vehicle["truckNumber"] = mapping_by_vehicle.get(vehicle["id"], "")
+
+    return {
+        "connected": True,
+        "totalVehicles": len(vehicles),
+        "vehicles": vehicles,
+        "trucks": trucks,
+        "mappings": mappings,
+        "fetchedAt": iso(),
+        "readOnly": True,
+    }
+
+
+@app.post("/api/samsara/mappings")
+def save_samsara_mapping(body: dict[str, Any], user: sqlite3.Row = Depends(admin_user)):
+    truck_number = str(body.get("truckNumber") or "").strip()
+    vehicle_id = str(body.get("vehicleId") or "").strip()
+    if not truck_number or len(truck_number) > 40:
+        raise HTTPException(status_code=400, detail="Choose a valid CargoSync truck number.")
+    with db() as c:
+        drivers, _ = read_state(c, "cargosync_drivers_v1")
+        if not any(str(driver.get("truck") or "").strip() == truck_number for driver in drivers if isinstance(driver, dict)):
+            raise HTTPException(status_code=404, detail="That truck is not present in the CargoSync driver roster.")
+
+        if not vehicle_id:
+            c.execute("DELETE FROM samsara_vehicle_mappings WHERE truck_number=?", (truck_number,))
+            audit(c, user, "samsara_vehicle_unmapped", "truck", truck_number)
+            return {"ok": True, "truckNumber": truck_number, "vehicleId": ""}
+
+        fleet = _samsara_fetch_fleet()
+        if not any(vehicle["id"] == vehicle_id for vehicle in fleet):
+            raise HTTPException(status_code=404, detail="The selected Samsara vehicle was not found.")
+        already_used = c.execute(
+            "SELECT truck_number FROM samsara_vehicle_mappings WHERE vehicle_id=? AND truck_number<>?",
+            (vehicle_id, truck_number),
+        ).fetchone()
+        if already_used:
+            raise HTTPException(status_code=409, detail="That Samsara vehicle is already assigned to CargoSync truck " + str(already_used["truck_number"]) + ".")
+
+        existing = c.execute(
+            "SELECT truck_number FROM samsara_vehicle_mappings WHERE truck_number=?",
+            (truck_number,),
+        ).fetchone()
+        if existing:
+            c.execute(
+                "UPDATE samsara_vehicle_mappings SET vehicle_id=?,updated_at=?,updated_by=? WHERE truck_number=?",
+                (vehicle_id, iso(), user["username"], truck_number),
+            )
+        else:
+            c.execute(
+                "INSERT INTO samsara_vehicle_mappings(truck_number,vehicle_id,updated_at,updated_by) VALUES(?,?,?,?)",
+                (truck_number, vehicle_id, iso(), user["username"]),
+            )
+        audit(c, user, "samsara_vehicle_mapped", "truck", truck_number, {"vehicleId": vehicle_id})
+    return {"ok": True, "truckNumber": truck_number, "vehicleId": vehicle_id}
 
 
 @app.get("/health")
